@@ -12,14 +12,14 @@ Como ya tienes tablas creadas, **no necesitas borrarlas**. Solo vamos a "parchar
 
 ---
 
-## 💻 PASO 2: Configuración en el Proyecto (Antigravity)
+## 🤖 Cómo configurar la conexión con Antigravity
 
-1.  **Archivo `.env`**:
-    *   Abre el archivo `.env` y pega tus credenciales.
-2.  **Guía para otras IA**:
-    *   He creado un archivo llamado `DEVELOPER_GUIDE.md`. Si usas otra IA, **pégale el contenido de ese archivo** para que entienda perfectamente cómo funciona el sistema sin que tengas que explicarle todo de nuevo.
-2.  **Sincronizar GitHub**:
-    *   Dime: *"Sube los cambios a GitHub"* para que yo guarde esta configuración inicial en tu repositorio.
+Para que yo (tu asistente IA) pueda trabajar correctamente con tu base de datos, sigue estas reglas:
+
+1.  **Llaves en el `.env`**: Asegúrate de que el archivo `.env` tenga tus llaves reales. Yo leeré ese archivo para saber a qué base de datos conectarme cuando me pidas crear lógica (ej: "Haz que este formulario guarde en Supabase").
+2.  **Referencia a las Tablas**: Cuando me pidas cambios, mencióname que use las tablas según el archivo `DEVELOPER_GUIDE.md`. Eso me ayuda a no inventar nombres de campos.
+3.  **Pruebas de Conexión**: Si tienes dudas de si estoy conectado, puedes decirme: *"Antigravity, haz un test de conexión"*. Yo crearé un script rápido para intentar leer un dato de tu tabla `clientes` y confirmarte el estado.
+4.  **Actualización de SQL**: Si haces cambios manuales en el dashboard de Supabase (ej: agregas una columna), **avísame** para que yo actualice el archivo `schema.sql` local y siempre estemos sincronizados.
 
 ---
 
