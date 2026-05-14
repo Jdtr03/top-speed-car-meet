@@ -13,8 +13,8 @@ export default function CtaSection() {
       <div className="relative z-10 text-center max-w-2xl mx-auto">
         <h2 className="font-anybody font-black italic uppercase
           text-headline-lg-mobile md:text-headline-lg mb-8">
-          Ready to witness the{' '}
-          <span className="text-primary text-neon">Extreme?</span>
+          Listo para presenciar lo {' '}
+          <span className="text-primary text-neon">Extremo?</span>
         </h2>
 
         <div className="flex flex-col md:flex-row gap-6 justify-center">
@@ -36,7 +36,7 @@ export default function CtaSection() {
               py-5 px-10 clip-corner
               hover:bg-on-background hover:text-background transition-all duration-200"
           >
-            Contact Support
+            Contactar atencion al cliente
           </a>
         </div>
       </div>

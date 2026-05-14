@@ -43,14 +43,14 @@ export default function UserDashboard() {
           </Link>
         </div>
         <div className="flex items-center gap-4">
-          <button 
+          <button
             onClick={() => navigate('/payment')}
             className="hidden md:flex items-center gap-2 font-mono text-[10px] tracking-widest uppercase text-primary hover:bg-primary/10 px-4 py-2 border border-primary/20 transition-all"
           >
             <span className="material-symbols-outlined text-sm">payments</span>
             Pagos
           </button>
-          <button 
+          <button
             onClick={handleLogout}
             className="flex items-center gap-2 font-mono text-[10px] tracking-widest uppercase text-error hover:bg-error/10 px-4 py-2 border border-error/20 transition-all"
           >
@@ -66,9 +66,9 @@ export default function UserDashboard() {
       {/* Main Content */}
       <main className="flex-grow pt-32 pb-32 px-6 md:px-16 max-w-7xl mx-auto w-full relative">
         <div className="absolute inset-0 opacity-[0.02] pointer-events-none bg-carbon z-0" />
-        
+
         <header className="mb-16 relative z-10">
-          <span className="font-mono text-[10px] tracking-[0.3em] uppercase text-primary mb-2 block">Participant Panel</span>
+          <span className="font-mono text-[10px] tracking-[0.3em] uppercase text-primary mb-2 block">panel de usuario</span>
           <h2 className="font-anybody text-4xl md:text-5xl font-black uppercase italic tracking-tight leading-none">
             Mis <span className="text-primary text-neon">Vehículos</span>
           </h2>
@@ -81,11 +81,11 @@ export default function UserDashboard() {
             <div key={car.id} className="group bg-surface-container-lowest border border-outline-variant hover:border-primary/50 transition-all duration-500 overflow-hidden relative">
               {/* Metallic sweep effect */}
               <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 pointer-events-none" />
-              
+
               <div className="aspect-[16/9] relative overflow-hidden bg-surface-container-high">
-                <img 
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" 
-                  src={car.image} 
+                <img
+                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                  src={car.image}
                   alt={car.model}
                 />
                 <div className="absolute top-4 left-4">
@@ -107,8 +107,8 @@ export default function UserDashboard() {
                 </div>
 
                 <div className="w-full h-1 bg-surface-container-highest mb-6 overflow-hidden">
-                  <div 
-                    className="h-full bg-primary transition-all duration-1000 ease-out shadow-glow-blue" 
+                  <div
+                    className="h-full bg-primary transition-all duration-1000 ease-out shadow-glow-blue"
                     style={{ width: car.progress }}
                   ></div>
                 </div>
@@ -116,7 +116,7 @@ export default function UserDashboard() {
                 <div className="flex justify-between items-center">
                   <span className="font-mono text-[10px] text-primary uppercase tracking-widest">{car.category}</span>
                   <button className="font-mono text-[10px] uppercase text-on-surface hover:text-primary transition-colors flex items-center gap-1 group/btn">
-                    DETALLES 
+                    DETALLES
                     <span className="material-symbols-outlined text-[16px] group-hover/btn:translate-x-1 transition-transform">arrow_forward</span>
                   </button>
                 </div>
@@ -125,7 +125,7 @@ export default function UserDashboard() {
           ))}
 
           {/* Add Vehicle Placeholder */}
-          <button 
+          <button
             onClick={() => navigate('/enroll-vehicle')}
             className="group aspect-[16/9] md:aspect-auto border-2 border-dashed border-outline-variant hover:border-primary transition-all flex flex-col items-center justify-center p-8 bg-surface-container-low/30 min-h-[300px]"
           >
@@ -145,7 +145,7 @@ export default function UserDashboard() {
               <h3 className="font-anybody text-2xl md:text-3xl font-black uppercase italic mb-2">¿Pagos pendientes?</h3>
               <p className="font-body-md text-on-surface-variant max-w-xl">Asegura tu puesto en la competencia registrando tu comprobante de pago.</p>
             </div>
-            <button 
+            <button
               onClick={() => navigate('/payment')}
               className="bg-primary text-background font-anybody font-black italic uppercase py-5 px-10 shadow-glow-blue hover:shadow-glow-blue-lg active:scale-95 transition-all whitespace-nowrap clip-corner"
             >
@@ -161,14 +161,14 @@ export default function UserDashboard() {
           <span className="material-symbols-outlined">dashboard</span>
           <span className="font-mono text-[9px] uppercase mt-1">Panel</span>
         </button>
-        <button 
+        <button
           onClick={() => navigate('/enroll-vehicle')}
           className="flex flex-col items-center justify-center text-outline px-4 py-1 hover:text-primary"
         >
           <span className="material-symbols-outlined">directions_car</span>
           <span className="font-mono text-[9px] uppercase mt-1">Autos</span>
         </button>
-        <button 
+        <button
           onClick={() => navigate('/payment')}
           className="flex flex-col items-center justify-center text-outline px-4 py-1 hover:text-primary"
         >

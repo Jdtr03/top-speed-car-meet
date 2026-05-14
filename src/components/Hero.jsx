@@ -60,7 +60,7 @@ export default function Hero() {
               hover:scale-105 active:scale-95 transition-all duration-200
               shadow-glow-blue hover:shadow-glow-blue-lg"
           >
-            inicio de sesion
+            Inscribe tu Auto
           </Link>
           <p className="font-mono text-label-sm text-on-surface-variant mt-6">
             ENTRADAS A LA VENTA EN{' '}

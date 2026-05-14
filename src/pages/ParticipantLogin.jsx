@@ -13,11 +13,11 @@ export default function ParticipantLogin() {
   return (
     <div className="min-h-screen bg-background text-on-surface font-grotesk flex flex-col relative overflow-hidden">
       <Navbar />
-      
+
       {/* Background Hero Visual */}
       <div className="fixed inset-0 z-0">
-        <img 
-          className="w-full h-full object-cover opacity-40 mix-blend-overlay" 
+        <img
+          className="w-full h-full object-cover opacity-40 mix-blend-overlay"
           src="https://lh3.googleusercontent.com/aida-public/AB6AXuCpRQE7vlaLuOtQOfEH4WqAqQ31Msu37nPhuYInmAspRzbEFzo4zdYCBEaY1qD_edlV2Ln3Tqg6CVW4nHal3J46WBjGSfB3h5R3tnwAJvtG_ZOfYqLooOB6PgsUAwb2zt_hu43F_niEJYEBRQIY48Mw6pR8JAABVCN007eyvOd0JfJ1IH2eu3hyrnHS6NSv0-xnsihuFkO2bgrK1ij3mKBgijnfNl72ogHiPlzrKmNss4QZEmevwnQ-AdM15lxswNStcIoqzlXeUjQ"
           alt="Sports car background"
         />
@@ -53,11 +53,11 @@ export default function ParticipantLogin() {
                   Cédula
                 </label>
                 <div className="relative border-b border-outline-variant group-focus-within:border-primary transition-all">
-                  <input 
-                    className="w-full bg-transparent border-0 focus:ring-0 text-on-surface font-anybody italic text-xl py-3 px-0 placeholder:text-surface-variant/40 outline-none" 
-                    id="cedula" 
-                    name="cedula" 
-                    placeholder="000-0000000-0" 
+                  <input
+                    className="w-full bg-transparent border-0 focus:ring-0 text-on-surface font-anybody italic text-xl py-3 px-0 placeholder:text-surface-variant/40 outline-none"
+                    id="cedula"
+                    name="cedula"
+                    placeholder="12551682"
                     type="text"
                     required
                   />
@@ -73,11 +73,11 @@ export default function ParticipantLogin() {
                   Número de Teléfono
                 </label>
                 <div className="relative border-b border-outline-variant group-focus-within:border-primary transition-all">
-                  <input 
-                    className="w-full bg-transparent border-0 focus:ring-0 text-on-surface font-anybody italic text-xl py-3 px-0 placeholder:text-surface-variant/40 outline-none" 
-                    id="phone" 
-                    name="phone" 
-                    placeholder="+1 000 000 0000" 
+                  <input
+                    className="w-full bg-transparent border-0 focus:ring-0 text-on-surface font-anybody italic text-xl py-3 px-0 placeholder:text-surface-variant/40 outline-none"
+                    id="phone"
+                    name="phone"
+                    placeholder="+58 4125680000"
                     type="tel"
                     required
                   />
@@ -89,8 +89,8 @@ export default function ParticipantLogin() {
 
               {/* Primary Action */}
               <div className="pt-4">
-                <button 
-                  className="w-full bg-primary text-background font-anybody font-black italic py-5 px-8 flex justify-between items-center group transition-all shadow-glow-blue hover:shadow-glow-blue-lg active:scale-95 clip-corner" 
+                <button
+                  className="w-full bg-primary text-background font-anybody font-black italic py-5 px-8 flex justify-between items-center group transition-all shadow-glow-blue hover:shadow-glow-blue-lg active:scale-95 clip-corner"
                   type="submit"
                 >
                   <span>INICIAR SESIÓN</span>
@@ -102,7 +102,7 @@ export default function ParticipantLogin() {
             {/* Secondary Actions */}
             <div className="mt-12 flex flex-col items-center space-y-4">
               <p className="font-mono text-[10px] text-outline uppercase tracking-widest">¿Aún no eres parte de la expo?</p>
-              <Link 
+              <Link
                 to="/register"
                 className="font-mono text-xs text-on-surface border border-outline-variant hover:border-primary hover:text-primary transition-all px-8 py-4 w-full text-center uppercase italic tracking-[0.2em] bg-surface-container-high/30 clip-corner"
               >

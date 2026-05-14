@@ -1,31 +1,31 @@
 const events = [
   {
-    tag:   'PREMIUM EXOTICS',
+    tag: 'PREMIUM EXOTICS',
     title: 'Hypercar Showcase',
-    span:  'md:col-span-8',
-    src:   'https://lh3.googleusercontent.com/aida-public/AB6AXuB8GOJxK8QTSnl7MdC4SXSeRLJzwYx0q7ldKCdjXeiF5C5rGl3N31pPAnSN_l1FnCPSvm3EE6npoJ1OqN7GhfPb1PImATSTIqiuidkjn-mnARBBbOxUmONoXJ9ypip6ZoeCYKJg-p-aFHHeIJ8MYf4EsePjP4PclQ1JBwPBSp6EsiA1n5Y6Vk0_M4XQpH-iCDguZtxwY6E9B8kL7Px_yZFu8Xp2625XPaVkxiMrZjVhQKfXTqu50kIWYx7-NTvnHGoBXWNc3z4_WLk',
-    alt:   'Futuristic supercar in a dark industrial hangar with blue neon highlights',
+    span: 'md:col-span-8',
+    src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB8GOJxK8QTSnl7MdC4SXSeRLJzwYx0q7ldKCdjXeiF5C5rGl3N31pPAnSN_l1FnCPSvm3EE6npoJ1OqN7GhfPb1PImATSTIqiuidkjn-mnARBBbOxUmONoXJ9ypip6ZoeCYKJg-p-aFHHeIJ8MYf4EsePjP4PclQ1JBwPBSp6EsiA1n5Y6Vk0_M4XQpH-iCDguZtxwY6E9B8kL7Px_yZFu8Xp2625XPaVkxiMrZjVhQKfXTqu50kIWYx7-NTvnHGoBXWNc3z4_WLk',
+    alt: 'Futuristic supercar in a dark industrial hangar with blue neon highlights',
   },
   {
-    tag:   'TUNING',
+    tag: 'TUNING',
     title: 'JDM Culture',
-    span:  'md:col-span-4',
-    src:   'https://lh3.googleusercontent.com/aida-public/AB6AXuBpX2IdGLXD-qINj3Xd6wZPMK0-r61q9tFVOJxYMtyvvJkzBveuyn0hRf3Y8OWVlE5lg8o1MNoYrfyjZJbPGsZysDGt6UlGaUvXoPm07sR2KdEtwBrV_X1h-WXLGhl0cPtCIcDgZb4kR1pzPwOtNTe0QIAQuqNplkRk7k8o_4xijcKQJmg2lUE1jaJlNxEApkanbs5KqCL4G6FNAg4c17-kZW73o28SXtCMz5o3H_HEYY9qWrRWAj6zi9yGSGR4K9yhSh9GcJ_5MRs',
-    alt:   'Modified car engine bay with polished chrome and neon blue lighting',
+    span: 'md:col-span-4',
+    src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBpX2IdGLXD-qINj3Xd6wZPMK0-r61q9tFVOJxYMtyvvJkzBveuyn0hRf3Y8OWVlE5lg8o1MNoYrfyjZJbPGsZysDGt6UlGaUvXoPm07sR2KdEtwBrV_X1h-WXLGhl0cPtCIcDgZb4kR1pzPwOtNTe0QIAQuqNplkRk7k8o_4xijcKQJmg2lUE1jaJlNxEApkanbs5KqCL4G6FNAg4c17-kZW73o28SXtCMz5o3H_HEYY9qWrRWAj6zi9yGSGR4K9yhSh9GcJ_5MRs',
+    alt: 'Modified car engine bay with polished chrome and neon blue lighting',
   },
   {
-    tag:   'RACING',
+    tag: 'RACING',
     title: 'Drift Battle',
-    span:  'md:col-span-4',
-    src:   'https://lh3.googleusercontent.com/aida-public/AB6AXuCa2Kkg9UFYMlpKWYxdUMy3CI8-HRwuQOzmYMMasmXTiziliw-bnPQjeIiOLwPrMS-brGKJN7ZBfoSYC6gBVHJJ_PpBSniWYKSdLXgcSQS3eZr4qpiGuw7w_xQTokbPUoijHTJNRNu-hhslX5BB8jQErYox-pmEiND1jwphziaYMz0tOw7uVitJCcsE8kJz_Zb4Tus_NO0-SZ2IcffVwFooiBn0icJ7ZQbCLzdpl88ZZ6mqI84EDZczC_AWCXAhHRUIIcqWsJxDo_Q',
-    alt:   'Racing car speeding at night with electric blue light trails',
+    span: 'md:col-span-4',
+    src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCa2Kkg9UFYMlpKWYxdUMy3CI8-HRwuQOzmYMMasmXTiziliw-bnPQjeIiOLwPrMS-brGKJN7ZBfoSYC6gBVHJJ_PpBSniWYKSdLXgcSQS3eZr4qpiGuw7w_xQTokbPUoijHTJNRNu-hhslX5BB8jQErYox-pmEiND1jwphziaYMz0tOw7uVitJCcsE8kJz_Zb4Tus_NO0-SZ2IcffVwFooiBn0icJ7ZQbCLzdpl88ZZ6mqI84EDZczC_AWCXAhHRUIIcqWsJxDo_Q',
+    alt: 'Racing car speeding at night with electric blue light trails',
   },
   {
-    tag:   'AUDIO',
+    tag: 'AUDIO',
     title: 'Open Show Competition',
-    span:  'md:col-span-8',
-    src:   'https://lh3.googleusercontent.com/aida-public/AB6AXuDhyOyBBzaUEGV0p4WnsWgJXwfKTi_-qta_9mN8i0_gjp_jVTLP0xU4SwYWzKfdYY2zaKptheaKiBl9zSkktGDLE1I0UGg-1JGHFNhVUoFjOrMtp4RGk1MnnBRqxvmB0__d03l5EIIK6QM1uQz-e3C8O4DtFk3G-bjtcO84ZWW8KWQqdLBgK1ruTUiXmGuh8QsFhVgtLu5l6yJJNi9XAi_ORXZXRZFOLxycYFEqoceKoJGM-KK6nuhS1u6dHVupUnsDZSS7EZn9QIw',
-    alt:   'Classic American muscle cars under stadium lights at night',
+    span: 'md:col-span-8',
+    src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDhyOyBBzaUEGV0p4WnsWgJXwfKTi_-qta_9mN8i0_gjp_jVTLP0xU4SwYWzKfdYY2zaKptheaKiBl9zSkktGDLE1I0UGg-1JGHFNhVUoFjOrMtp4RGk1MnnBRqxvmB0__d03l5EIIK6QM1uQz-e3C8O4DtFk3G-bjtcO84ZWW8KWQqdLBgK1ruTUiXmGuh8QsFhVgtLu5l6yJJNi9XAi_ORXZXRZFOLxycYFEqoceKoJGM-KK6nuhS1u6dHVupUnsDZSS7EZn9QIw',
+    alt: 'Classic American muscle cars under stadium lights at night',
   },
 ]
 
@@ -41,13 +41,12 @@ export default function EventsGrid() {
           <div className="space-y-3 z-10">
             <h2 className="font-anybody font-black italic uppercase
               text-[40px] md:text-headline-lg tracking-tighter leading-none">
-              Main <span className="text-primary text-neon drop-shadow-[0_0_10px_rgba(173,199,255,0.4)]">Events</span>
+              nuestro <span className="text-primary text-neon drop-shadow-[0_0_10px_rgba(173,199,255,0.4)]"> evento</span>
             </h2>
             <div className="h-1.5 w-32 bg-primary clip-corner-sm" />
           </div>
           <p className="max-w-md text-on-surface-variant font-grotesk text-body-md opacity-80 leading-relaxed z-10">
-            Experience the most intense automotive exhibition in Latin America.
-            From precision engineering to raw muscle power.
+            Experimenta la exposición automotriz más intensa de Venezuela. Desde la ingeniería de precisión hasta la pura potencia muscular.
           </p>
           <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 blur-[60px] rounded-full pointer-events-none" />
         </div>

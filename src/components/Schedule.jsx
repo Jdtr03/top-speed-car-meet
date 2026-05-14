@@ -1,22 +1,22 @@
 const days = [
   {
-    icon:  'event',
+    icon: 'event',
     label: 'Day 01',
-    date:  'Saturday July 11',
+    date: 'Sabado Julio 11',
     items: [
-      { time: '09:00 AM', event: 'Gates Open & Showcase Arrival' },
-      { time: '01:00 PM', event: 'Exotic Car Reveal'             },
-      { time: '05:00 PM', event: 'Car Audio Competition'         },
+      { time: '10:00 AM', event: 'Apertura de puertas' },
+      { time: '01:00 PM', event: 'Revelacion de carros en la cupula' },
+      { time: '05:00 PM', event: 'banda en vivo ' },
     ],
   },
   {
-    icon:  'flag',
+    icon: 'event',
     label: 'Day 02',
-    date:  'Sunday July 12',
+    date: 'Domingo Julio 12',
     items: [
-      { time: '10:00 AM', event: 'Best in Show Judging',  highlight: false },
-      { time: '03:00 PM', event: 'Drift Demonstration',   highlight: false },
-      { time: '07:00 PM', event: 'Awards Ceremony',       highlight: true  },
+      { time: '10:00 AM', event: 'Apertura de Puertas', highlight: false },
+      { time: '03:00 PM', event: 'Experiencia de sonido de motores', highlight: false },
+      { time: '07:00 PM', event: 'cierre de evento', highlight: true },
     ],
   },
 ]
@@ -32,10 +32,10 @@ export default function Schedule() {
         <div className="text-center mb-16">
           <h2 className="font-anybody font-black italic uppercase
             text-headline-lg-mobile md:text-headline-lg mb-4">
-            Event <span className="text-primary text-neon">Schedule</span>
+            cronograma de <span className="text-primary text-neon">exposcion</span>
           </h2>
           <p className="text-on-surface-variant font-grotesk text-body-md uppercase tracking-widest">
-            Two days of pure octane
+            Dos días de octano puro
           </p>
         </div>
 

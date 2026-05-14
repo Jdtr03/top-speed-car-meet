@@ -48,7 +48,7 @@ export default function RegisterUser() {
                 <input
                   className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 px-0 placeholder:text-on-surface-variant/30 transition-all outline-none"
                   id="name"
-                  placeholdez="JUAN DAVID"
+                  placeholder="JUAN JOSE"
                   type="text"
                   required
                 />
@@ -96,18 +96,7 @@ export default function RegisterUser() {
               </div>
 
               {/* Password */}
-              <div className="space-y-2 group">
-                <label className="font-mono text-[10px] tracking-widest uppercase text-on-surface-variant group-focus-within:text-primary transition-colors" htmlFor="password">
-                  Password
-                </label>
-                <input
-                  className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 px-0 placeholder:text-on-surface-variant/30 transition-all outline-none"
-                  id="password"
-                  placeholder="••••••••"
-                  type="password"
-                  required
-                />
-              </div>
+
 
               {/* CTA */}
               <div className="pt-4">
@@ -132,7 +121,7 @@ export default function RegisterUser() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-background/90 to-transparent" />
               <div className="absolute bottom-4 left-4">
-                <span className="bg-primary/20 text-primary text-[9px] font-mono px-2 py-0.5 uppercase tracking-tighter">Exhibition</span>
+                <span className="bg-primary/20 text-primary text-[9px] font-mono px-2 py-0.5 uppercase tracking-tighter">exposicion</span>
                 <p className="font-anybody text-lg italic font-bold text-white leading-none mt-1 uppercase">JDM Legends</p>
               </div>
             </div>
@@ -145,7 +134,7 @@ export default function RegisterUser() {
               <div className="absolute inset-0 bg-gradient-to-t from-background/90 to-transparent" />
               <div className="absolute bottom-4 left-4">
                 <span className="bg-primary/20 text-primary text-[9px] font-mono px-2 py-0.5 uppercase tracking-tighter">Performance</span>
-                <p className="font-anybody text-lg italic font-bold text-white leading-none mt-1 uppercase">Tuner Bay</p>
+                <p className="font-anybody text-lg italic font-bold text-white leading-none mt-1 uppercase">motores</p>
               </div>
             </div>
           </div>

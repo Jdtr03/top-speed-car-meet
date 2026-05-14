@@ -3,8 +3,8 @@ import { Link, useLocation } from 'react-router-dom'
 
 const links = [
   { label: 'Home', href: '/', active: true },
-  { label: 'Inicio de Sesión', href: '/login-participant', active: false },
-  { label: 'Cars', href: '/#events', active: false },
+  { label: 'Login', href: '/login-participant', active: false },
+  { label: 'experiencia', href: '/#events', active: false },
   { label: 'Info', href: '/#schedule', active: false },
 ]
 
