@@ -1,15 +1,170 @@
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
+import { supabase } from '../lib/supabase'
 
 export default function VehicleEnrollment() {
   const navigate = useNavigate()
+  const [loading, setLoading] = useState(false)
+  const [userId, setUserId] = useState(null)
+  const [error, setError] = useState(null)
+  const [images, setImages] = useState({
+    front: null,
+    rear: null
+  })
+  const [previews, setPreviews] = useState({
+    front: null,
+    rear: null
+  })
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    const checkUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) {
+        navigate('/login-participant')
+      } else {
+        setUserId(user.id)
+      }
+    }
+    checkUser()
+  }, [navigate])
+
+  const handleFileChange = (e, type) => {
+    const file = e.target.files[0]
+    if (file) {
+      setImages(prev => ({ ...prev, [type]: file }))
+      setPreviews(prev => ({ ...prev, [type]: URL.createObjectURL(file) }))
+    }
+  }
+
+  // FUNCIÓN PARA COMPRIMIR Y CONVERTIR A WEBP
+  const processImage = async (file) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.readAsDataURL(file)
+      reader.onload = (event) => {
+        const img = new Image()
+        img.src = event.target.result
+        img.onload = () => {
+          const canvas = document.createElement('canvas')
+          const MAX_WIDTH = 1200 // Tamaño máximo optimizado
+          let width = img.width
+          let height = img.height
+
+          if (width > MAX_WIDTH) {
+            height *= MAX_WIDTH / width
+            width = MAX_WIDTH
+          }
+
+          canvas.width = width
+          canvas.height = height
+          const ctx = canvas.getContext('2d')
+          ctx.drawImage(img, 0, 0, width, height)
+          
+          canvas.toBlob((blob) => {
+            if (!blob) {
+              reject(new Error('Error al procesar la imagen'))
+              return
+            }
+            // Creamos un nuevo archivo .webp
+            const optimizedFile = new File([blob], `${file.name.split('.')[0]}.webp`, {
+              type: 'image/webp',
+              lastModified: Date.now()
+            })
+            resolve(optimizedFile)
+          }, 'image/webp', 0.8) // Calidad 80% para WebP
+        }
+        img.onerror = reject
+      }
+      reader.onerror = reject
+    })
+  }
+
+  const uploadImage = async (file, path) => {
+    try {
+      // PROCESAMOS LA IMAGEN ANTES DE SUBIR
+      const optimizedFile = await processImage(file)
+      
+      const fileName = `${Math.random()}_${Date.now()}.webp`
+      const filePath = `${path}/${fileName}`
+
+      const { error: uploadError } = await supabase.storage
+        .from('fotos-vehiculos')
+        .upload(filePath, optimizedFile)
+
+      if (uploadError) throw uploadError
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('fotos-vehiculos')
+        .getPublicUrl(filePath)
+
+      return publicUrl
+    } catch (err) {
+      console.error('Error al optimizar/subir imagen:', err)
+      throw new Error('No se pudo procesar la imagen. Intenta con otra.')
+    }
+  }
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    // Here we would normally handle form submission
-    alert('¡Registro completado con éxito! Tu vehículo está en revisión.')
-    navigate('/dashboard-user')
+    setLoading(true)
+    setError(null)
+
+    const formData = new FormData(e.target)
+    const placa = formData.get('placa').trim().toUpperCase()
+    const marca = formData.get('marca').trim().toUpperCase()
+    const modelo = formData.get('modelo').trim().toUpperCase()
+    const anio = parseInt(formData.get('anio'))
+    const tipo_vehiculo = formData.get('tipo_vehiculo')
+    const cilindraje = formData.get('cilindraje').trim()
+
+    try {
+      // 1. Verificación de duplicados
+      const { data: existingVehicle } = await supabase
+        .from('vehiculos')
+        .select('placa')
+        .eq('placa', placa)
+        .maybeSingle()
+
+      if (existingVehicle) {
+        throw new Error('Este vehículo con placa ' + placa + ' ya está registrado.')
+      }
+
+      // 2. Subida optimizada
+      let frontUrl = null
+      let rearUrl = null
+
+      if (images.front) frontUrl = await uploadImage(images.front, 'front')
+      if (images.rear) rearUrl = await uploadImage(images.rear, 'rear')
+
+      // 3. Inserción
+      const { error: insertError } = await supabase
+        .from('vehiculos')
+        .insert([
+          {
+            cliente_id: userId,
+            placa,
+            marca,
+            modelo,
+            anio,
+            tipo_vehiculo,
+            cilindraje,
+            foto_frontal_url: frontUrl,
+            foto_trasera_url: rearUrl,
+            estatus: 'pendiente'
+          }
+        ])
+
+      if (insertError) throw insertError
+
+      alert('¡Registro exitoso! Imagen optimizada correctamente.')
+      navigate('/dashboard-user')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -18,155 +173,121 @@ export default function VehicleEnrollment() {
       <main className="flex-grow max-w-5xl mx-auto w-full px-4 pt-32 pb-24 relative">
         <div className="absolute inset-0 opacity-[0.02] pointer-events-none bg-carbon z-0" />
         
-        {/* Progress Stepper */}
-        <div className="flex items-center justify-center gap-4 mb-16 relative z-10">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full border border-primary/40 flex items-center justify-center bg-surface-container-high">
-              <span className="material-symbols-outlined text-primary text-base">check</span>
-            </div>
-            <span className="font-mono text-[10px] tracking-widest text-on-surface-variant uppercase">Personal</span>
-          </div>
-          <div className="h-px w-12 bg-outline-variant/30" />
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full border-2 border-primary flex items-center justify-center bg-primary/10 shadow-glow-blue animate-pulse">
-              <span className="font-anybody italic font-black text-primary">02</span>
-            </div>
-            <span className="font-anybody italic font-bold text-primary text-sm uppercase">Vehicle</span>
-          </div>
-          <div className="h-px w-12 bg-outline-variant/30" />
-          <div className="flex items-center gap-3 opacity-40">
-            <div className="w-10 h-10 rounded-full border border-outline-variant flex items-center justify-center">
-              <span className="font-mono text-[10px] tracking-widest">03</span>
-            </div>
-            <span className="font-mono text-[10px] tracking-widest uppercase">Review</span>
-          </div>
-        </div>
-
-        {/* Section Heading */}
         <div className="mb-12 text-center md:text-left relative z-10">
           <h1 className="font-anybody font-black italic tracking-tighter uppercase text-4xl md:text-5xl leading-none mb-3">
             Inscripción de <span className="text-primary text-neon">Vehículo</span>
           </h1>
           <p className="text-on-surface-variant max-w-xl font-grotesk text-body-md opacity-80">
-            Sube la adrenalina. Completa los detalles técnicos de tu máquina para participar en la EXPO SHOW 2024.
+            Ahora con carga de fotos optimizada para un mejor rendimiento.
           </p>
         </div>
 
-        {/* Form */}
+        {error && (
+          <div className="mb-8 bg-error/10 border border-error/20 p-6 text-error font-mono text-[11px] uppercase tracking-widest text-center leading-relaxed relative z-20">
+            {error}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-8 relative z-10">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            
-            {/* Specs Card */}
             <div className="bg-surface-container-low border border-white/5 p-8 relative overflow-hidden group shadow-xl">
-              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-                <span className="material-symbols-outlined text-8xl">settings_suggest</span>
-              </div>
               <h3 className="font-mono text-[11px] text-primary mb-8 flex items-center gap-2 uppercase tracking-[0.2em] font-black">
                 <span className="material-symbols-outlined text-base">minor_crash</span>
-                Especificaciones Básicas
+                Especificaciones Técnicas
               </h3>
               
               <div className="space-y-8">
                 <div className="group">
+                  <label className="block font-mono text-[10px] text-primary mb-1 uppercase tracking-widest font-black">Placa / Matrícula</label>
+                  <input name="placa" className="w-full bg-transparent border-b-2 border-primary focus:border-neon focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-anybody italic font-bold text-xl outline-none" placeholder="ABC-123" type="text" required />
+                </div>
+                <div className="group">
                   <label className="block font-mono text-[10px] text-on-surface-variant mb-1 uppercase tracking-widest group-focus-within:text-primary transition-colors">Marca</label>
-                  <input className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none" placeholder="Ej. Nissan, Toyota, BMW" type="text" required />
+                  <input name="marca" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none uppercase" placeholder="Ej. NISSAN" type="text" required />
                 </div>
                 <div className="group">
                   <label className="block font-mono text-[10px] text-on-surface-variant mb-1 uppercase tracking-widest group-focus-within:text-primary transition-colors">Modelo</label>
-                  <input className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none" placeholder="Ej. Skyline GT-R R34" type="text" required />
+                  <input name="modelo" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none uppercase" placeholder="Ej. GT-R" type="text" required />
                 </div>
                 <div className="grid grid-cols-2 gap-6">
                   <div className="group">
                     <label className="block font-mono text-[10px] text-on-surface-variant mb-1 uppercase tracking-widest group-focus-within:text-primary transition-colors">Año</label>
-                    <input className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none" placeholder="1999" type="number" required />
+                    <input name="anio" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none" placeholder="1999" type="number" required />
                   </div>
                   <div className="group">
-                    <label className="block font-mono text-[10px] text-on-surface-variant mb-1 uppercase tracking-widest group-focus-within:text-primary transition-colors">Categoría</label>
-                    <select className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface appearance-none font-grotesk cursor-pointer outline-none">
-                      <option className="bg-surface-container" value="tuning">Tuning</option>
-                      <option className="bg-surface-container" value="classic">Classic</option>
-                      <option className="bg-surface-container" value="exotic">Exotic</option>
-                      <option className="bg-surface-container" value="muscle">Muscle</option>
-                      <option className="bg-surface-container" value="jdm">JDM</option>
-                    </select>
+                    <label className="block font-mono text-[10px] text-on-surface-variant mb-1 uppercase tracking-widest group-focus-within:text-primary transition-colors">Cilindraje</label>
+                    <input name="cilindraje" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none" placeholder="Ej. 2.6L" type="text" />
                   </div>
+                </div>
+                <div className="group">
+                  <label className="block font-mono text-[10px] text-on-surface-variant mb-1 uppercase tracking-widest group-focus-within:text-primary transition-colors">Categoría</label>
+                  <select name="tipo_vehiculo" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface appearance-none font-grotesk cursor-pointer outline-none">
+                    <option className="bg-surface-container" value="JDM">JDM</option>
+                    <option className="bg-surface-container" value="Euro">Euro</option>
+                    <option className="bg-surface-container" value="Classic">Classic</option>
+                    <option className="bg-surface-container" value="Exotic">Exotic</option>
+                    <option className="bg-surface-container" value="Muscle">Muscle</option>
+                    <option className="bg-surface-container" value="Truck">Truck / Off-Road</option>
+                  </select>
                 </div>
               </div>
             </div>
 
-            {/* Upload Card */}
             <div className="bg-surface-container-low border border-white/5 p-8 relative overflow-hidden group shadow-xl">
               <h3 className="font-mono text-[11px] text-primary mb-8 flex items-center gap-2 uppercase tracking-[0.2em] font-black">
                 <span className="material-symbols-outlined text-base">photo_camera</span>
-                Galería del Vehículo
+                Galería Optimizada (WebP)
               </h3>
               
               <div className="space-y-6">
-                {/* Photo Upload: Frontal */}
                 <div className="space-y-4">
-                  <label className="font-mono text-[10px] tracking-widest uppercase text-on-surface-variant">Foto Frontal del Vehículo</label>
-                  <div className="border-2 border-dashed border-outline-variant hover:border-primary transition-all rounded-lg p-12 flex flex-col items-center justify-center text-center gap-4 group cursor-pointer bg-surface-container-high/20">
-                    <span className="material-symbols-outlined text-4xl text-outline group-hover:text-primary group-hover:scale-110 transition-all">add_a_photo</span>
-                    <div className="space-y-1">
-                      <p className="font-anybody text-sm font-bold uppercase italic">Subir Foto Frontal</p>
-                      <p className="font-mono text-[9px] text-outline uppercase">JPG o PNG (Max 5MB)</p>
-                    </div>
-                  </div>
+                  <label className="font-mono text-[10px] tracking-widest uppercase text-on-surface-variant">Foto Frontal</label>
+                  <label className="relative border-2 border-dashed border-outline-variant hover:border-primary transition-all rounded-lg h-40 flex flex-col items-center justify-center text-center gap-2 group cursor-pointer bg-surface-container-high/20 overflow-hidden">
+                    <input type="file" className="hidden" accept="image/*" onChange={(e) => handleFileChange(e, 'front')} required />
+                    {previews.front ? (
+                      <img src={previews.front} className="absolute inset-0 w-full h-full object-cover" alt="Preview frontal" />
+                    ) : (
+                      <>
+                        <span className="material-symbols-outlined text-4xl text-outline group-hover:text-primary transition-all">add_a_photo</span>
+                        <p className="font-anybody text-xs font-bold uppercase italic">Subir Frontal</p>
+                      </>
+                    )}
+                  </label>
                 </div>
 
-                {/* Photo Upload: Trasera */}
                 <div className="space-y-4">
-                  <label className="font-mono text-[10px] tracking-widest uppercase text-on-surface-variant">Foto Posterior del Vehículo</label>
-                  <div className="border-2 border-dashed border-outline-variant hover:border-primary transition-all rounded-lg p-12 flex flex-col items-center justify-center text-center gap-4 group cursor-pointer bg-surface-container-high/20">
-                    <span className="material-symbols-outlined text-4xl text-outline group-hover:text-primary group-hover:scale-110 transition-all">add_a_photo</span>
-                    <div className="space-y-1">
-                      <p className="font-anybody text-sm font-bold uppercase italic">Subir Foto Posterior</p>
-                      <p className="font-mono text-[9px] text-outline uppercase">JPG o PNG (Max 5MB)</p>
-                    </div>
-                  </div>
+                  <label className="font-mono text-[10px] tracking-widest uppercase text-on-surface-variant">Foto Posterior</label>
+                  <label className="relative border-2 border-dashed border-outline-variant hover:border-primary transition-all rounded-lg h-40 flex flex-col items-center justify-center text-center gap-2 group cursor-pointer bg-surface-container-high/20 overflow-hidden">
+                    <input type="file" className="hidden" accept="image/*" onChange={(e) => handleFileChange(e, 'rear')} required />
+                    {previews.rear ? (
+                      <img src={previews.rear} className="absolute inset-0 w-full h-full object-cover" alt="Preview trasera" />
+                    ) : (
+                      <>
+                        <span className="material-symbols-outlined text-4xl text-outline group-hover:text-primary transition-all">add_a_photo</span>
+                        <p className="font-anybody text-xs font-bold uppercase italic">Subir Posterior</p>
+                      </>
+                    )}
+                  </label>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Mods Card */}
-          <div className="bg-surface-container-low border border-white/5 p-8 relative overflow-hidden group shadow-xl">
-            <div className="absolute top-0 right-0 p-6 opacity-5 group-hover:opacity-10 transition-opacity">
-              <span className="material-symbols-outlined text-9xl">terminal</span>
-            </div>
-            <h3 className="font-mono text-[11px] text-primary mb-8 flex items-center gap-2 uppercase tracking-[0.2em] font-black">
-              <span className="material-symbols-outlined text-base">edit_note</span>
-              Mods & Descripción Técnica
-            </h3>
-            <textarea
-              className="w-full bg-surface-container-high/40 border-2 border-outline-variant focus:border-primary focus:ring-0 transition-all rounded p-6 text-on-surface placeholder:text-outline/40 font-grotesk resize-none outline-none"
-              placeholder="Listado de modificaciones (Motor, Suspensión, Interior, Bodykit...)"
-              rows="5"
-              required
-            ></textarea>
-          </div>
-
-          {/* Actions */}
-          <div className="flex flex-col md:flex-row items-center justify-between gap-8 pt-8">
-            <div className="flex items-center gap-4 text-on-surface-variant/60 group">
-              <span className="material-symbols-outlined text-2xl group-hover:text-primary transition-colors">info</span>
-              <p className="font-mono text-[10px] uppercase tracking-tighter leading-tight">
-                Tu vehículo pasará por una revisión técnica previa<br />por el equipo de Top Speed Venezuela.
-              </p>
-            </div>
+          <div className="flex flex-col md:flex-row items-center justify-end gap-8 pt-8">
             <div className="flex gap-4 w-full md:w-auto">
               <button
                 type="button"
-                onClick={() => navigate('/register')}
-                className="flex-1 md:flex-none px-12 py-5 border-2 border-outline-variant font-mono text-xs font-black uppercase italic hover:bg-white hover:text-black hover:border-white transition-all duration-300 clip-corner"
+                onClick={() => navigate('/dashboard-user')}
+                className="px-12 py-5 border-2 border-outline-variant font-mono text-xs font-black uppercase italic hover:bg-white hover:text-black hover:border-white transition-all duration-300 clip-corner"
               >
-                Atrás
+                Cancelar
               </button>
               <button
                 type="submit"
-                className="flex-1 md:flex-none px-12 py-5 bg-primary text-background font-anybody font-black italic uppercase text-sm shadow-glow-blue hover:shadow-glow-blue-lg hover:scale-[1.05] active:scale-95 transition-all duration-300 clip-corner"
+                disabled={loading}
+                className="px-12 py-5 bg-primary text-background font-anybody font-black italic uppercase text-sm shadow-glow-blue hover:shadow-glow-blue-lg hover:scale-[1.05] active:scale-95 transition-all duration-300 clip-corner disabled:opacity-50"
               >
-                Finalizar Registro
+                {loading ? 'OPTIMIZANDO...' : 'Finalizar Registro'}
               </button>
             </div>
           </div>

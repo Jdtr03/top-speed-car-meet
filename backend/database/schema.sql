@@ -15,12 +15,13 @@ CREATE TABLE IF NOT EXISTS public.clientes (
 CREATE TABLE IF NOT EXISTS public.vehiculos (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     cliente_id UUID REFERENCES public.clientes(id) ON DELETE CASCADE NOT NULL,
+    placa VARCHAR(20) UNIQUE, -- Añadida columna placa única
     marca VARCHAR(50) NOT NULL,
     modelo VARCHAR(50) NOT NULL,
     anio INTEGER NOT NULL,
     cilindraje VARCHAR(20),
     tipo_vehiculo VARCHAR(50) NOT NULL, -- Ej: JDM, Euro, Muscle
-    status VARCHAR(20) DEFAULT 'revision' CHECK (status IN ('revision', 'aprovado', 'rechazado')),
+    status VARCHAR(20) DEFAULT 'revision' CHECK (status IN ('revision', 'aprobado', 'rechazado')),
     motivo_rechazo TEXT,
     foto_frontal_url TEXT,
     foto_trasera_url TEXT,
@@ -44,7 +45,13 @@ ALTER TABLE public.clientes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.vehiculos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pagos ENABLE ROW LEVEL SECURITY;
 
--- POLÍTICAS DE SEGURIDAD (Ejemplos)
+-- POLÍTICAS DE SEGURIDAD
+
+-- Clientes: Permitir búsqueda pública por cédula para el login rápido
+CREATE POLICY "Permitir búsqueda de correo por cédula" 
+ON public.clientes FOR SELECT 
+TO anon 
+USING (true);
 
 -- Clientes: Solo pueden ver su propio perfil
 CREATE POLICY "Clientes pueden ver su propio perfil" 

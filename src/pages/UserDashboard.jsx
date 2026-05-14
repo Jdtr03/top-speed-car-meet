@@ -1,34 +1,103 @@
+import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
 
 export default function UserDashboard() {
   const navigate = useNavigate()
+  const [loading, setLoading] = useState(true)
+  const [userProfile, setUserProfile] = useState(null)
+  const [vehicles, setVehicles] = useState([])
+  const [fetching, setFetching] = useState(true)
 
-  const handleLogout = () => {
-    navigate('/login-participant')
+  useEffect(() => {
+    const checkUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      
+      if (!user) {
+        navigate('/login-participant')
+        return
+      }
+
+      // Fetch Profile
+      const { data: profile, error: profileError } = await supabase
+        .from('clientes')
+        .select('*')
+        .eq('id', user.id)
+        .single()
+
+      if (profileError) {
+        console.error('Error fetching profile:', profileError)
+      } else {
+        setUserProfile(profile)
+      }
+
+      setLoading(false)
+      fetchData(user.id)
+    }
+
+    checkUser()
+  }, [navigate])
+
+  const fetchData = async (userId) => {
+    setFetching(true)
+    try {
+      const { data, error } = await supabase
+        .from('vehiculos')
+        .select('*')
+        .eq('cliente_id', userId)
+        .order('created_at', { ascending: false })
+
+      if (error) throw error
+      setVehicles(data || [])
+    } catch (err) {
+      console.error('Error fetching vehicles:', err)
+    } finally {
+      setFetching(false)
+    }
   }
 
-  const vehicles = [
-    {
-      id: 1,
-      make: 'Nissan',
-      model: 'Skyline R34 GT-R',
-      status: 'Aprobado',
-      statusColor: 'bg-green-900/50 text-green-400 border-green-500/30',
-      category: 'JDM Class',
-      image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCUcuikBUWIux8orDvngovhvoB3U-TYFdWF8wsUyTBoMQ7tphrc66RbZW0SndDkyQs9TsdmjAZYRjjYhVG8-htBVLDebO0znXthfmqj57QtK2vNWPDXehO-oINqs7bRWoShz2E4rqRAnjQ0yUtSh_3HMQYO-NJvaWTJNePPNKDAS4HPPMTNgywv9CCSzz3_Jv9DEDob0Nfbg4OmWyoXYqLEr3baP9155RdyhCHCCSbOOVL8aegBa2RPHp07LJYs3SaJne9WEGdp2Ss',
-      progress: '100%'
-    },
-    {
-      id: 2,
-      make: 'Porsche',
-      model: '911 Turbo S',
-      status: 'Revision',
-      statusColor: 'bg-orange-900/50 text-orange-400 border-orange-500/30',
-      category: 'Euro Spec',
-      image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBzHWYveUdLsfvdAoAHdxfRr1Al1K0v8oB2-sSWBs0wEPgrIAk7R5mFU7svIj1aqAb9KWnlPclRhqI10IrlE5q1oolm1ztRIJs1F8IAWK3x0QIpLD70srKsbf11F0h4NK2q2-NoZVhfCXHD_NlZv8bNdRYItj2KvHaFalOadE10NqNQk9FHPQ7m1MPrNnfdZxVqBeiI35BZhq4KkOZZ1hPH-tXa4CLrIWOJzZs0CemN4qc0hGzJV-0cfiNRmi7JQKwe5XrZmJh_000',
-      progress: '65%'
+  const handleLogout = async () => {
+    await supabase.auth.signOut()
+    window.location.href = '/login-participant'
+  }
+
+  const getStatusConfig = (status) => {
+    switch (status) {
+      case 'aprobado':
+        return { 
+          label: 'Aprobado', 
+          color: 'bg-green-900/50 text-green-400 border-green-500/30', 
+          icon: 'verified',
+          progress: '100%'
+        }
+      case 'rechazado':
+        return { 
+          label: 'Rechazado', 
+          color: 'bg-red-900/50 text-red-400 border-red-500/30', 
+          icon: 'cancel',
+          progress: '100%'
+        }
+      case 'pendiente':
+      default:
+        return { 
+          label: 'En Revisión', 
+          color: 'bg-orange-900/50 text-orange-400 border-orange-500/30', 
+          icon: 'pending',
+          progress: '65%'
+        }
     }
-  ]
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-primary shadow-glow-blue"></div>
+          <p className="font-mono text-[10px] text-primary uppercase tracking-[0.3em] animate-pulse">Cargando Perfil...</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-background text-on-surface font-grotesk flex flex-col">
@@ -43,6 +112,10 @@ export default function UserDashboard() {
           </Link>
         </div>
         <div className="flex items-center gap-4">
+          <div className="hidden lg:flex flex-col items-end mr-2">
+            <span className="font-anybody text-xs font-bold italic uppercase leading-none">{userProfile?.nombre} {userProfile?.apellido}</span>
+            <span className="font-mono text-[8px] text-outline uppercase tracking-widest">{userProfile?.cedula}</span>
+          </div>
           <button
             onClick={() => navigate('/payment')}
             className="hidden md:flex items-center gap-2 font-mono text-[10px] tracking-widest uppercase text-primary hover:bg-primary/10 px-4 py-2 border border-primary/20 transition-all"
@@ -77,52 +150,72 @@ export default function UserDashboard() {
 
         {/* Bento Grid for Vehicles */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 relative z-10">
-          {vehicles.map(car => (
-            <div key={car.id} className="group bg-surface-container-lowest border border-outline-variant hover:border-primary/50 transition-all duration-500 overflow-hidden relative">
-              {/* Metallic sweep effect */}
-              <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 pointer-events-none" />
-
-              <div className="aspect-[16/9] relative overflow-hidden bg-surface-container-high">
-                <img
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                  src={car.image}
-                  alt={car.model}
-                />
-                <div className="absolute top-4 left-4">
-                  <span className={`px-3 py-1 font-mono text-[9px] uppercase italic tracking-widest border ${car.statusColor}`}>
-                    {car.status}
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-6">
-                <div className="flex justify-between items-start mb-6">
-                  <div>
-                    <p className="font-mono text-[9px] text-outline uppercase mb-1 tracking-widest">{car.make}</p>
-                    <h3 className="font-anybody text-xl font-bold uppercase italic leading-none">{car.model}</h3>
-                  </div>
-                  <span className={`material-symbols-outlined ${car.status === 'Aprobado' ? 'text-primary' : 'text-outline'} text-neon-sm`}>
-                    {car.status === 'Aprobado' ? 'verified' : 'pending'}
-                  </span>
-                </div>
-
-                <div className="w-full h-1 bg-surface-container-highest mb-6 overflow-hidden">
-                  <div
-                    className="h-full bg-primary transition-all duration-1000 ease-out shadow-glow-blue"
-                    style={{ width: car.progress }}
-                  ></div>
-                </div>
-
-                <div className="flex justify-between items-center">
-                  <span className="font-mono text-[10px] text-primary uppercase tracking-widest">{car.category}</span>
-                  <button className="font-mono text-[10px] uppercase text-on-surface hover:text-primary transition-colors flex items-center gap-1 group/btn">
-                    DETALLES
-                    <span className="material-symbols-outlined text-[16px] group-hover/btn:translate-x-1 transition-transform">arrow_forward</span>
-                  </button>
-                </div>
-              </div>
+          {fetching ? (
+            <div className="col-span-full py-20 text-center">
+               <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-primary mx-auto mb-4"></div>
+               <p className="font-mono text-[10px] text-outline uppercase tracking-widest">Sincronizando garaje...</p>
             </div>
-          ))}
+          ) : vehicles.length === 0 ? (
+            <div className="col-span-full py-16 border-2 border-dashed border-outline-variant/30 flex flex-col items-center justify-center">
+              <span className="material-symbols-outlined text-6xl text-outline-variant mb-4">directions_car</span>
+              <p className="font-anybody italic text-outline uppercase tracking-widest">No tienes vehículos registrados</p>
+            </div>
+          ) : (
+            vehicles.map(car => {
+              const config = getStatusConfig(car.estatus)
+              return (
+                <div key={car.id} className="group bg-surface-container-lowest border border-outline-variant hover:border-primary/50 transition-all duration-500 overflow-hidden relative">
+                  <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 pointer-events-none" />
+
+                  <div className="aspect-[16/9] relative overflow-hidden bg-surface-container-high">
+                    <img
+                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 grayscale group-hover:grayscale-0"
+                      src={car.foto_frontal_url || 'https://via.placeholder.com/400x300?text=SIN+FOTO'}
+                      alt={car.modelo}
+                    />
+                    <div className="absolute top-4 left-4">
+                      <span className={`px-3 py-1 font-mono text-[9px] uppercase italic tracking-widest border ${config.color}`}>
+                        {config.label}
+                      </span>
+                    </div>
+                    {/* Placa en el preview */}
+                    <div className="absolute bottom-4 right-4">
+                      <span className="bg-black/80 text-white px-2 py-1 font-anybody italic font-bold text-[10px] border border-white/20">
+                        {car.placa}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-6">
+                    <div className="flex justify-between items-start mb-6">
+                      <div>
+                        <p className="font-mono text-[9px] text-outline uppercase mb-1 tracking-widest">{car.marca} {car.anio}</p>
+                        <h3 className="font-anybody text-xl font-bold uppercase italic leading-none">{car.modelo}</h3>
+                      </div>
+                      <span className={`material-symbols-outlined ${car.estatus === 'aprobado' ? 'text-primary' : 'text-outline'} text-neon-sm`}>
+                        {config.icon}
+                      </span>
+                    </div>
+
+                    <div className="w-full h-1 bg-surface-container-highest mb-6 overflow-hidden">
+                      <div
+                        className="h-full bg-primary transition-all duration-1000 ease-out shadow-glow-blue"
+                        style={{ width: config.progress }}
+                      ></div>
+                    </div>
+
+                    <div className="flex justify-between items-center">
+                      <span className="font-mono text-[10px] text-primary uppercase tracking-widest">{car.tipo_vehiculo}</span>
+                      <button className="font-mono text-[10px] uppercase text-on-surface hover:text-primary transition-colors flex items-center gap-1 group/btn">
+                        DETALLES
+                        <span className="material-symbols-outlined text-[16px] group-hover/btn:translate-x-1 transition-transform">arrow_forward</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )
+            })
+          )}
 
           {/* Add Vehicle Placeholder */}
           <button

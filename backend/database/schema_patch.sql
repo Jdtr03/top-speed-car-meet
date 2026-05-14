@@ -20,23 +20,33 @@ DROP POLICY IF EXISTS "Permitir lectura publica de vehiculos" ON public.vehiculo
 CREATE POLICY "Usuarios pueden ver su propio perfil" 
 ON public.clientes FOR SELECT 
 TO authenticated 
-USING (auth.uid() = id);
+USING (auth.uid() = id OR (SELECT is_admin FROM public.clientes WHERE id = auth.uid()) = TRUE);
 
 CREATE POLICY "Usuarios pueden insertar su propio perfil" 
 ON public.clientes FOR INSERT 
 TO authenticated 
 WITH CHECK (auth.uid() = id);
 
+CREATE POLICY "Admin puede ver todos los perfiles" 
+ON public.clientes FOR SELECT 
+TO authenticated 
+USING ((SELECT is_admin FROM public.clientes WHERE id = auth.uid()) = TRUE);
+
 -- VEHICULOS
 CREATE POLICY "Usuarios ven sus propios vehículos" 
 ON public.vehiculos FOR SELECT 
 TO authenticated 
-USING (auth.uid() = cliente_id);
+USING (auth.uid() = cliente_id OR (SELECT is_admin FROM public.clientes WHERE id = auth.uid()) = TRUE);
 
 CREATE POLICY "Usuarios insertan sus propios vehículos" 
 ON public.vehiculos FOR INSERT 
 TO authenticated 
 WITH CHECK (auth.uid() = cliente_id);
+
+CREATE POLICY "Admin gestiona todos los vehículos" 
+ON public.vehiculos FOR ALL 
+TO authenticated 
+USING ((SELECT is_admin FROM public.clientes WHERE id = auth.uid()) = TRUE);
 
 -- PAGOS
 CREATE POLICY "Usuarios ven sus propios pagos" 
@@ -47,7 +57,7 @@ USING (
     SELECT 1 FROM public.vehiculos 
     WHERE vehiculos.id = pagos.vehiculo_id 
     AND vehiculos.cliente_id = auth.uid()
-  )
+  ) OR (SELECT is_admin FROM public.clientes WHERE id = auth.uid()) = TRUE
 );
 
 CREATE POLICY "Usuarios insertan sus propios pagos" 
@@ -60,3 +70,8 @@ WITH CHECK (
     AND vehiculos.cliente_id = auth.uid()
   )
 );
+
+CREATE POLICY "Admin gestiona todos los pagos" 
+ON public.pagos FOR ALL 
+TO authenticated 
+USING ((SELECT is_admin FROM public.clientes WHERE id = auth.uid()) = TRUE);

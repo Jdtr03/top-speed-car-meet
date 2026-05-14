@@ -1,142 +1,174 @@
-import { useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
+import { supabase } from '../lib/supabase'
 
 export default function RegisterUser() {
   const navigate = useNavigate()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
 
-  const handleNext = (e) => {
+  const handleRegister = async (e) => {
     e.preventDefault()
-    // Here we would normally handle form submission
-    navigate('/login-participant')
+    setLoading(true)
+    setError(null)
+
+    const formData = new FormData(e.target)
+    const nombre = formData.get('nombre').trim().toUpperCase()
+    const apellido = formData.get('apellido').trim().toUpperCase()
+    const cedula = formData.get('cedula').trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+    const telefono = formData.get('telefono').trim()
+    const emailReal = formData.get('email').trim().toLowerCase()
+
+    try {
+      // 1. VERIFICACIÓN PREVIA DE DUPLICADOS
+      // Buscamos si alguno de los 3 datos críticos ya existe en la tabla clientes
+      const { data: existingUser, error: checkError } = await supabase
+        .from('clientes')
+        .select('cedula, correo, telefono')
+        .or(`cedula.eq.${cedula},correo.eq.${emailReal},telefono.eq.${telefono}`)
+        .maybeSingle()
+
+      if (existingUser) {
+        if (existingUser.cedula === cedula) {
+          throw new Error('Est@ Cédula ya está registrado, por favor use otro o inicie sesión.')
+        }
+        if (existingUser.correo === emailReal) {
+          throw new Error('Est@ Correo ya está registrado, por favor use otro o inicie sesión.')
+        }
+        if (existingUser.telefono === telefono) {
+          throw new Error('Est@ Teléfono ya está registrado, por favor use otro o inicie sesión.')
+        }
+      }
+
+      // 2. Si no hay duplicados, procedemos con el registro técnico
+      const internalAuthEmail = `c${cedula.toLowerCase()}@test.com`
+      const internalPassword = telefono
+
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: internalAuthEmail,
+        password: internalPassword,
+        options: {
+          data: {
+            display_name: `${nombre} ${apellido}`,
+            cedula,
+            telefono,
+            email_real: emailReal
+          }
+        }
+      })
+
+      if (authError) throw authError
+
+      if (authData.user) {
+        const { error: profileError } = await supabase
+          .from('clientes')
+          .insert([
+            {
+              id: authData.user.id,
+              nombre,
+              apellido,
+              cedula,
+              correo: emailReal,
+              telefono,
+              is_admin: false
+            }
+          ])
+
+        if (profileError) throw profileError
+
+        alert('¡Registro exitoso! Ya puedes iniciar sesión con tus datos.')
+        navigate('/login-participant')
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <main className="flex-grow flex items-center justify-center py-24 px-4 relative overflow-hidden">
-        {/* Carbon texture overlay from index.css logic */}
         <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-carbon z-0" />
 
         <div className="w-full max-w-xl relative z-10 mt-12">
-          {/* Progress Header */}
           <div className="mb-10 flex flex-col items-center">
-            <div className="flex gap-2 mb-6">
-              <div className="h-1.5 w-16 bg-primary rounded-full shadow-[0_0_10px_rgba(173,199,255,0.4)]" />
-              <div className="h-1.5 w-16 bg-surface-container-highest rounded-full" />
-              <div className="h-1.5 w-16 bg-surface-container-highest rounded-full" />
-            </div>
             <h1 className="font-anybody font-black italic text-4xl md:text-5xl text-center uppercase tracking-tighter leading-none mb-4">
               Registro de <span className="text-primary text-neon">Participante</span>
             </h1>
-            <p className="font-grotesk text-body-md text-on-surface-variant text-center max-w-sm">
-              Inicia tu proceso de inscripción para el evento automotriz más grande del país.
+            <p className="font-grotesk text-on-surface-variant text-center max-w-sm">
+              Completa tus datos para el evento.
             </p>
           </div>
 
-          {/* Form Container */}
           <div className="bg-surface-container-lowest border border-white/5 p-8 md:p-12 relative overflow-hidden shadow-2xl">
-            {/* Metallic Sweep */}
-            <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent pointer-events-none" />
+            <form onSubmit={handleRegister} className="space-y-6 relative z-10">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2 group">
+                  <label className="font-mono text-[10px] tracking-widest uppercase text-primary" htmlFor="nombre">Nombre</label>
+                  <input
+                    className="w-full bg-transparent border-b border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 outline-none uppercase"
+                    id="nombre" name="nombre" placeholder="JUAN" type="text" required
+                  />
+                </div>
+                <div className="space-y-2 group">
+                  <label className="font-mono text-[10px] tracking-widest uppercase text-primary" htmlFor="apellido">Apellido</label>
+                  <input
+                    className="w-full bg-transparent border-b border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 outline-none uppercase"
+                    id="apellido" name="apellido" placeholder="PÉREZ" type="text" required
+                  />
+                </div>
+              </div>
 
-            <form onSubmit={handleNext} className="space-y-8 relative z-10">
-              {/* Full Name */}
-              <div className="space-y-2 group">
-                <label className="font-mono text-[10px] tracking-widest uppercase text-on-surface-variant group-focus-within:text-primary transition-colors" htmlFor="name">
-                  Nombre
-                </label>
-                <input
-                  className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 px-0 placeholder:text-on-surface-variant/30 transition-all outline-none"
-                  id="name"
-                  placeholder="JUAN JOSE"
-                  type="text"
-                  required
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2 group">
+                  <label className="font-mono text-[10px] tracking-widest uppercase text-primary" htmlFor="cedula">Cédula</label>
+                  <input
+                    className="w-full bg-transparent border-b border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 outline-none uppercase"
+                    id="cedula" name="cedula" placeholder="V12345678" type="text" required
+                  />
+                </div>
+                <div className="space-y-2 group">
+                  <label className="font-mono text-[10px] tracking-widest uppercase text-primary" htmlFor="telefono">Teléfono</label>
+                  <input
+                    className="w-full bg-transparent border-b border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 outline-none"
+                    id="telefono" name="telefono" placeholder="04121234567" type="tel" required
+                  />
+                </div>
               </div>
 
               <div className="space-y-2 group">
-                <label className="font-mono text-[10px] tracking-widest uppercase text-on-surface-variant group-focus-within:text-primary transition-colors" htmlFor="name">
-                  Apellido
-                </label>
+                <label className="font-mono text-[10px] tracking-widest uppercase text-primary" htmlFor="email">Correo Electrónico</label>
                 <input
-                  className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 px-0 placeholder:text-on-surface-variant/30 transition-all outline-none"
-                  id="name"
-                  placeholder="GONZALES MELO"
-                  type="text"
-                  required
+                  className="w-full bg-transparent border-b border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 outline-none"
+                  id="email" name="email" placeholder="ejemplo@correo.com" type="email" required
                 />
               </div>
 
-              {/* Email */}
-              <div className="space-y-2 group">
-                <label className="font-mono text-[10px] tracking-widest uppercase text-on-surface-variant group-focus-within:text-primary transition-colors" htmlFor="email">
-                  Email
-                </label>
-                <input
-                  className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 px-0 placeholder:text-on-surface-variant/30 transition-all outline-none"
-                  id="email"
-                  placeholder="JUAN@SPEED.COM.VE"
-                  type="email"
-                  required
-                />
-              </div>
+              {error && (
+                <div className="bg-error/10 border border-error/20 p-4 text-error font-mono text-[10px] uppercase tracking-widest text-center leading-relaxed">
+                  {error}
+                </div>
+              )}
 
-              {/* Phone */}
-              <div className="space-y-2 group">
-                <label className="font-mono text-[10px] tracking-widest uppercase text-on-surface-variant group-focus-within:text-primary transition-colors" htmlFor="phone">
-                  Phone Number
-                </label>
-                <input
-                  className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 px-0 placeholder:text-on-surface-variant/30 transition-all outline-none"
-                  id="phone"
-                  placeholder="+58 412 000 0000"
-                  type="tel"
-                  required
-                />
-              </div>
-
-              {/* Password */}
-
-
-              {/* CTA */}
               <div className="pt-4">
                 <button
                   type="submit"
-                  className="w-full bg-primary text-background font-anybody font-black italic uppercase py-5 flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-95 shadow-glow-blue hover:shadow-glow-blue-lg clip-corner"
+                  disabled={loading}
+                  className="w-full bg-primary text-background font-anybody font-black italic uppercase py-5 flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-95 shadow-glow-blue hover:shadow-glow-blue-lg clip-corner disabled:opacity-50"
                 >
-                  Completar Registro
-                  <span className="material-symbols-outlined">check_circle</span>
+                  {loading ? 'PROCESANDO...' : 'Finalizar Registro'}
+                  <span className="material-symbols-outlined">{loading ? 'sync' : 'done_all'}</span>
                 </button>
               </div>
-            </form>
-          </div>
 
-          {/* Bento Teaser */}
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="relative h-40 overflow-hidden border border-white/5 group">
-              <img
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuDkFPOQl2v3stsAhMK-W-QWt-6GjClT_7AM4IPb8ZnBjecWLYhxtFsay_vT749G25MA0XQf_WiPKq9pWMQRBSP6NJoH8QtMUt1Vxs6YD_8QL5x204sx_HDAyq_VWvrUakwVRuJz40GC7XgM739noLVVh6zrOTEbbXqQFDIi8vH8HPeRIraOVmfkSuhDeV1frAYJvNgClqciWqe6BG3exNLVAinK48B1WJCDsFJIa31ZFBPZ6GDt3DZ0FWpEq5XpmB4dSzqCatnlVX8"
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 grayscale opacity-40"
-                alt="Skyline"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-background/90 to-transparent" />
-              <div className="absolute bottom-4 left-4">
-                <span className="bg-primary/20 text-primary text-[9px] font-mono px-2 py-0.5 uppercase tracking-tighter">exposicion</span>
-                <p className="font-anybody text-lg italic font-bold text-white leading-none mt-1 uppercase">JDM Legends</p>
-              </div>
-            </div>
-            <div className="relative h-40 overflow-hidden border border-white/5 group">
-              <img
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuC0qPieyimyb5N-68nVrU2FWq17ZfyYhE0VdMa8HoMA8BuVp_Yc_-soI9CSSutF75UcRyWt3ys4pNfQep_TYAhtjhA7fRZgUqJHYPO54M4_TgUZ32BD3Kpd_UQnOyCLV5XWHWNd30zWv0qgereThSY4zEn8J5xKDYn0Ii-iGhTZkuPdfw5tZB2p7Guz_73Loiz1v08eD0QmRq_qA6qGf1y0qmNn6Dr6mJEedLuo5FKua4GPbaYoH3BlJyhwTbLeQFBItdD2bTHX3DU"
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 grayscale opacity-40"
-                alt="Engine"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-background/90 to-transparent" />
-              <div className="absolute bottom-4 left-4">
-                <span className="bg-primary/20 text-primary text-[9px] font-mono px-2 py-0.5 uppercase tracking-tighter">Performance</span>
-                <p className="font-anybody text-lg italic font-bold text-white leading-none mt-1 uppercase">motores</p>
-              </div>
-            </div>
+              <p className="text-center font-mono text-[10px] uppercase tracking-widest text-outline">
+                ¿Ya tienes cuenta? <Link to="/login-participant" className="text-primary hover:underline">Inicia sesión aquí</Link>
+              </p>
+            </form>
           </div>
         </div>
       </main>
