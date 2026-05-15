@@ -25,7 +25,7 @@ export default function AdminDashboard() {
       try {
         const { data: vData } = await supabase
           .from('vehiculos')
-          .select('*, clientes(nombre, apellido, correo, telefono)')
+          .select('*, clientes(nombre, apellido, correo, telefono), pagos(estatus)')
           .order('created_at', { ascending: false })
 
         const { count: totalUsers } = await supabase.from('clientes').select('*', { count: 'exact', head: true })
@@ -75,6 +75,7 @@ export default function AdminDashboard() {
   }
 
   useEffect(() => {
+    let adminSubscription;
     const checkAdmin = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { navigate('/login-admin'); return }
@@ -87,8 +88,26 @@ export default function AdminDashboard() {
       }
       setLoading(false)
       fetchData()
+
+      // REALTIME SUBSCRIPTION FOR ADMIN
+      adminSubscription = supabase
+        .channel('admin_realtime_dashboard')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'vehiculos' }, () => {
+          console.log('Cambio detectado en vehículos (Admin), refrescando...')
+          fetchData()
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'pagos' }, () => {
+          console.log('Cambio detectado en pagos (Admin), refrescando...')
+          fetchData()
+        })
+        .subscribe()
     }
+    
     checkAdmin()
+
+    return () => {
+      if (adminSubscription) supabase.removeChannel(adminSubscription)
+    }
   }, [navigate])
 
   const handleUpdateVehicle = async (id, newStatus) => {
@@ -123,6 +142,14 @@ export default function AdminDashboard() {
     const matchesStatus = filterStatus === 'todos' || v.estatus === filterStatus
     const matchesSearch = (v.marca + v.modelo + v.placa + (v.clientes?.nombre || '')).toLowerCase().includes(searchTerm.toLowerCase())
     return matchesStatus && matchesSearch
+  })
+
+  const filteredFinalized = vehicles.filter(v => {
+    const hasApprovedPayment = v.pagos && v.pagos.some(p => p.estatus === 'aprobado');
+    if (v.estatus !== 'aprobado' || !hasApprovedPayment) return false;
+    
+    const matchesSearch = (v.marca + v.modelo + v.placa + (v.clientes?.nombre || '')).toLowerCase().includes(searchTerm.toLowerCase())
+    return matchesSearch
   })
 
   const filteredPayments = payments.filter(p => {
@@ -165,6 +192,14 @@ export default function AdminDashboard() {
             <span className="material-symbols-outlined text-xl">payments</span>
             Gestión de Pagos
           </button>
+
+          <button 
+            onClick={() => { setActiveView('finalized'); setFilterStatus('todos'); }}
+            className={`w-full flex items-center gap-3 px-4 py-3 font-anybody uppercase italic text-xs font-bold transition-all border-l-4 ${activeView === 'finalized' ? 'bg-primary/10 border-primary text-primary' : 'border-transparent text-outline hover:bg-white/5'}`}
+          >
+            <span className="material-symbols-outlined text-xl">done_all</span>
+            Inscripciones Finalizadas
+          </button>
         </nav>
 
         <button onClick={handleLogout} className="mt-auto flex items-center gap-3 text-error hover:bg-error/10 p-4 transition-all uppercase font-anybody italic font-bold text-xs">
@@ -177,7 +212,7 @@ export default function AdminDashboard() {
         <header className="mb-12 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div>
             <h2 className="font-anybody text-4xl md:text-5xl font-black italic uppercase tracking-tighter">
-              {activeView === 'fleet' ? 'Gestión de' : 'Validación de'} <span className="text-primary text-neon">{activeView === 'fleet' ? 'Flota' : 'Pagos'}</span>
+              {activeView === 'fleet' ? 'Gestión de' : activeView === 'payments' ? 'Validación de' : 'Inscripciones'} <span className="text-primary text-neon">{activeView === 'fleet' ? 'Flota' : activeView === 'payments' ? 'Pagos' : 'Finalizadas'}</span>
             </h2>
             <div className="h-1 w-24 bg-primary mt-4"></div>
           </div>
@@ -190,22 +225,26 @@ export default function AdminDashboard() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
-            <select 
-              className="bg-surface-container-high border border-outline-variant px-4 py-2 font-anybody italic text-xs outline-none"
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-            >
-              <option value="todos">Todos los Estados</option>
-              <option value="pendiente">En Revisión</option>
-              <option value="aprobado">Aprobados</option>
-              <option value="rechazado">Rechazados</option>
-            </select>
+            {activeView !== 'finalized' && (
+              <select 
+                className="bg-surface-container-high border border-outline-variant px-4 py-2 font-anybody italic text-xs outline-none"
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+              >
+                <option value="todos">Todos los Estados</option>
+                <option value="pendiente">En Revisión</option>
+                <option value="aprobado">Aprobados</option>
+                <option value="rechazado">Rechazados</option>
+              </select>
+            )}
           </div>
         </header>
 
         {/* Dynamic Stats */}
         <section className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-12">
-          {(activeView === 'fleet' ? fleetStats : paymentStats).map(stat => (
+          {(activeView === 'fleet' ? fleetStats : activeView === 'payments' ? paymentStats : [
+            { label: 'Finalizadas', value: filteredFinalized.length, icon: 'done_all', color: 'text-primary' }
+          ]).map(stat => (
             <div key={stat.label} className="bg-surface-container-low border border-white/5 p-5">
               <span className="font-mono text-[8px] text-outline uppercase tracking-widest block mb-2">{stat.label}</span>
               <p className={`font-anybody text-2xl font-black italic ${stat.color}`}>{stat.value}</p>
@@ -213,11 +252,10 @@ export default function AdminDashboard() {
           ))}
         </section>
 
-        {/* Content View */}
         <div className="space-y-6">
-          {activeView === 'fleet' ? (
+          {activeView === 'fleet' || activeView === 'finalized' ? (
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-              {filteredVehicles.map(car => (
+              {(activeView === 'finalized' ? filteredFinalized : filteredVehicles).map(car => (
                 <div key={car.id} className="bg-surface-container-lowest border border-outline-variant p-6 flex flex-col lg:flex-row gap-6 group">
                   <div className="w-full lg:w-40 space-y-2">
                     <img src={car.foto_frontal_url} className="h-24 w-full object-cover border border-white/5 grayscale group-hover:grayscale-0 transition-all" alt="front" />
@@ -231,9 +269,14 @@ export default function AdminDashboard() {
                     <div className="text-[10px] font-mono text-outline mb-6">
                       <p className="text-white">{car.clientes?.nombre} {car.clientes?.apellido}</p>
                       <p>{car.clientes?.telefono}</p>
+                      <p className="text-primary mt-1 uppercase font-bold italic">{car.tipo_vehiculo}</p>
                     </div>
                     <div className="flex gap-2">
-                      {car.estatus === 'pendiente' ? (
+                      {activeView === 'finalized' ? (
+                        <div className="w-full bg-green-900/30 border border-green-500/50 text-green-400 py-2 text-center font-anybody italic font-bold uppercase text-[10px]">
+                           INSCRIPCIÓN COMPLETADA
+                        </div>
+                      ) : car.estatus === 'pendiente' ? (
                         <>
                           <button onClick={() => handleUpdateVehicle(car.id, 'aprobado')} className="flex-1 bg-primary/20 text-primary border border-primary/40 py-2 font-anybody italic font-bold uppercase text-[10px] hover:bg-primary hover:text-background transition-all">Aprobar</button>
                           <button onClick={() => handleUpdateVehicle(car.id, 'rechazado')} className="flex-1 bg-error/10 text-error border border-error/40 py-2 font-anybody italic font-bold uppercase text-[10px] hover:bg-error hover:text-white transition-all">Rechazar</button>

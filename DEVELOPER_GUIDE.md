@@ -33,10 +33,14 @@ Relaciones confirmadas (ERD):
 *   **`pagos`**: Vinculado a `vehiculos(id)`. Gestiona comprobantes de pago.
 
 ## 🚀 5. Estado de Implementación (Hito Actual)
-- [x] **UI/UX**: Todas las páginas principales están diseñadas como componentes React funcionales con datos "mock".
+- [x] **UI/UX**: Todas las páginas principales implementadas con diseño adaptativo (móvil y PC).
 - [x] **Enrutamiento**: Flujo completo configurado en `App.jsx`.
-- [x] **Backend**: Supabase CLI inicializado y esquema SQL definido en `backend/database/`.
-- [ ] **PRÓXIMO PASO**: Conectar la lógica de `RegisterUser.jsx` y `ParticipantLogin.jsx` con Supabase Auth y la tabla `clientes`.
+- [x] **Backend & Auth**: Supabase integrado. Autenticación por Cédula y Teléfono funcional.
+- [x] **Base de Datos & Seguridad**: Políticas RLS configuradas para SELECT, INSERT y UPDATE.
+- [x] **Tiempo Real**: Suscripciones `realtime` activas en paneles de Usuario y Administrador para refresco automático.
+- [x] **Flujo de Pagos**: Lógica avanzada ("Pagar Todos") implementada. Validaciones estrictas de formularios.
+- [x] **Panel Admin**: Funciones de aprobación de flota/pagos y vista de "Inscripciones Finalizadas" operativas.
+- [ ] **PRÓXIMO PASO**: Preparación final para el lanzamiento en producción (Vercel/Netlify), monitoreo de rendimiento y pruebas de estrés.
 
 ## 🧭 6. Mapa de Rutas
 *   `/`: Home Page con Hero y CTA.

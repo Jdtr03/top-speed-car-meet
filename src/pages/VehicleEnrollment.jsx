@@ -199,35 +199,36 @@ export default function VehicleEnrollment() {
               <div className="space-y-8">
                 <div className="group">
                   <label className="block font-mono text-[10px] text-primary mb-1 uppercase tracking-widest font-black">Placa / Matrícula</label>
-                  <input name="placa" className="w-full bg-transparent border-b-2 border-primary focus:border-neon focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-anybody italic font-bold text-xl outline-none" placeholder="ABC-123" type="text" required />
+                  <input name="placa" className="w-full bg-transparent border-b-2 border-primary focus:border-neon focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-anybody italic font-bold text-xl outline-none" placeholder="ABC-123" type="text" required pattern="[A-Za-z0-9-]+" title="Solo letras, números y guiones" />
                 </div>
                 <div className="group">
                   <label className="block font-mono text-[10px] text-on-surface-variant mb-1 uppercase tracking-widest group-focus-within:text-primary transition-colors">Marca</label>
-                  <input name="marca" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none uppercase" placeholder="Ej. NISSAN" type="text" required />
+                  <input name="marca" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none uppercase" placeholder="Ej. NISSAN" type="text" required minLength="2" maxLength="30" />
                 </div>
                 <div className="group">
                   <label className="block font-mono text-[10px] text-on-surface-variant mb-1 uppercase tracking-widest group-focus-within:text-primary transition-colors">Modelo</label>
-                  <input name="modelo" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none uppercase" placeholder="Ej. GT-R" type="text" required />
+                  <input name="modelo" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none uppercase" placeholder="Ej. GT-R" type="text" required minLength="2" maxLength="30" />
                 </div>
                 <div className="grid grid-cols-2 gap-6">
                   <div className="group">
                     <label className="block font-mono text-[10px] text-on-surface-variant mb-1 uppercase tracking-widest group-focus-within:text-primary transition-colors">Año</label>
-                    <input name="anio" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none" placeholder="1999" type="number" required />
+                    <input name="anio" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none" placeholder="1999" type="number" required min="1900" max="2026" />
                   </div>
                   <div className="group">
                     <label className="block font-mono text-[10px] text-on-surface-variant mb-1 uppercase tracking-widest group-focus-within:text-primary transition-colors">Cilindraje</label>
-                    <input name="cilindraje" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none" placeholder="Ej. 2.6L" type="text" />
+                    <input name="cilindraje" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface placeholder:text-outline/40 font-grotesk outline-none" placeholder="Ej. 2.6L" type="text" maxLength="20" />
                   </div>
                 </div>
                 <div className="group">
                   <label className="block font-mono text-[10px] text-on-surface-variant mb-1 uppercase tracking-widest group-focus-within:text-primary transition-colors">Categoría</label>
                   <select name="tipo_vehiculo" className="w-full bg-transparent border-b-2 border-outline-variant focus:border-primary focus:ring-0 transition-all py-3 text-on-surface appearance-none font-grotesk cursor-pointer outline-none">
-                    <option className="bg-surface-container" value="JDM">JDM</option>
-                    <option className="bg-surface-container" value="Euro">Euro</option>
-                    <option className="bg-surface-container" value="Classic">Classic</option>
-                    <option className="bg-surface-container" value="Exotic">Exotic</option>
-                    <option className="bg-surface-container" value="Muscle">Muscle</option>
-                    <option className="bg-surface-container" value="Truck">Truck / Off-Road</option>
+                    <option className="bg-surface-container" value="JDM (Japanese Domestic Market)">JDM (Japanese Domestic Market)</option>
+                    <option className="bg-surface-container" value="Muscle Car">Muscle Car</option>
+                    <option className="bg-surface-container" value="Euro Car">Euro Car</option>
+                    <option className="bg-surface-container" value="American Classics">American Classics</option>
+                    <option className="bg-surface-container" value="Off-Road / 4x4">Off-Road / 4x4</option>
+                    <option className="bg-surface-container" value="Supercars / Exóticos">Supercars / Exóticos</option>
+                    <option className="bg-surface-container" value="Hot Rods">Hot Rods</option>
                   </select>
                 </div>
               </div>

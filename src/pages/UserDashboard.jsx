@@ -10,6 +10,7 @@ export default function UserDashboard() {
   const [fetching, setFetching] = useState(true)
 
   useEffect(() => {
+    let user_id = null;
     const checkUser = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       
@@ -17,6 +18,8 @@ export default function UserDashboard() {
         navigate('/login-participant')
         return
       }
+
+      user_id = user.id;
 
       // Fetch Profile
       const { data: profile, error: profileError } = await supabase
@@ -33,6 +36,33 @@ export default function UserDashboard() {
 
       setLoading(false)
       fetchData(user.id)
+
+      // REALTIME SUBSCRIPTION
+      const vehicleSubscription = supabase
+        .channel('realtime_dashboard')
+        .on('postgres_changes', { 
+          event: '*', 
+          schema: 'public', 
+          table: 'vehiculos',
+          filter: `cliente_id=eq.${user_id}`
+        }, () => {
+          console.log('Cambio detectado en vehículos, refrescando...')
+          fetchData(user_id)
+        })
+        .on('postgres_changes', { 
+          event: '*', 
+          schema: 'public', 
+          table: 'pagos'
+          // Nota: Los pagos no tienen cliente_id directo, se refrescan igual
+        }, () => {
+          console.log('Cambio detectado en pagos, refrescando...')
+          fetchData(user_id)
+        })
+        .subscribe()
+
+      return () => {
+        supabase.removeChannel(vehicleSubscription)
+      }
     }
 
     checkUser()
@@ -102,30 +132,30 @@ export default function UserDashboard() {
   return (
     <div className="min-h-screen bg-background text-on-surface font-grotesk flex flex-col">
       {/* TopAppBar */}
-      <header className="fixed top-0 left-0 w-full z-50 h-20 bg-surface-container-low/80 backdrop-blur-md border-b border-outline-variant flex justify-between items-center px-6 md:px-16">
-        <div className="flex items-center gap-6">
+      <header className="fixed top-0 left-0 w-full z-50 h-20 bg-surface-container-low/80 backdrop-blur-md border-b border-outline-variant flex justify-between items-center px-4 md:px-16">
+        <div className="flex items-center gap-3 md:gap-6">
           <button className="p-2 hover:bg-surface-variant transition-colors active:scale-95">
             <span className="material-symbols-outlined text-primary">menu</span>
           </button>
-          <Link to="/" className="font-anybody text-2xl font-black italic text-primary tracking-tighter uppercase">
+          <Link to="/" className="font-anybody text-xl md:text-2xl font-black italic text-primary tracking-tighter uppercase">
             TOP SPEED
           </Link>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 md:gap-4">
           <div className="hidden lg:flex flex-col items-end mr-2">
             <span className="font-anybody text-xs font-bold italic uppercase leading-none">{userProfile?.nombre} {userProfile?.apellido}</span>
             <span className="font-mono text-[8px] text-outline uppercase tracking-widest">{userProfile?.cedula}</span>
           </div>
           <button
             onClick={() => navigate('/payment')}
-            className="hidden md:flex items-center gap-2 font-mono text-[10px] tracking-widest uppercase text-primary hover:bg-primary/10 px-4 py-2 border border-primary/20 transition-all"
+            className="flex items-center gap-2 font-mono text-[9px] md:text-[10px] tracking-widest uppercase text-primary hover:bg-primary/10 px-3 md:px-4 py-2 border border-primary/20 transition-all"
           >
             <span className="material-symbols-outlined text-sm">payments</span>
-            Pagos
+            <span className="hidden sm:inline">Pagos</span>
           </button>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-2 font-mono text-[10px] tracking-widest uppercase text-error hover:bg-error/10 px-4 py-2 border border-error/20 transition-all"
+            className="hidden sm:flex items-center gap-2 font-mono text-[10px] tracking-widest uppercase text-error hover:bg-error/10 px-4 py-2 border border-error/20 transition-all"
           >
             <span className="material-symbols-outlined text-sm">logout</span>
             Salir
@@ -206,10 +236,15 @@ export default function UserDashboard() {
 
                     <div className="flex justify-between items-center">
                       <span className="font-mono text-[10px] text-primary uppercase tracking-widest">{car.tipo_vehiculo}</span>
-                      <button className="font-mono text-[10px] uppercase text-on-surface hover:text-primary transition-colors flex items-center gap-1 group/btn">
-                        DETALLES
-                        <span className="material-symbols-outlined text-[16px] group-hover/btn:translate-x-1 transition-transform">arrow_forward</span>
-                      </button>
+                      {car.estatus === 'aprobado' && (
+                        <button 
+                          onClick={() => navigate(`/payment?vehicleId=${car.id}`)}
+                          className="font-mono text-[10px] uppercase text-primary hover:text-neon transition-colors flex items-center gap-1 group/btn"
+                        >
+                          PAGAR
+                          <span className="material-symbols-outlined text-[16px] group-hover/btn:translate-x-1 transition-transform">payments</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

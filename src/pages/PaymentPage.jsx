@@ -54,8 +54,15 @@ export default function PaymentPage() {
         if (preSelectedVehicleId) {
           const found = availableVehicles.find(v => v.id === preSelectedVehicleId)
           setSelectedVehicle(found || availableVehicles[0])
+          setPayAll(false)
         } else {
-          setSelectedVehicle(availableVehicles[0])
+          if (availableVehicles.length > 1) {
+            setPayAll(true)
+            setSelectedVehicle(null)
+          } else {
+            setSelectedVehicle(availableVehicles[0])
+            setPayAll(false)
+          }
         }
       }
     } catch (err) {
@@ -336,11 +343,11 @@ export default function PaymentPage() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <div className="space-y-2 group">
                           <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Fecha de Pago</label>
-                          <input name="fecha" className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" type="date" required />
+                          <input name="fecha" className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" type="date" required max={new Date().toISOString().split('T')[0]} />
                         </div>
                         <div className="space-y-2 group">
                           <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Referencia</label>
-                          <input name="referencia" className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" placeholder="Últimos 6 dígitos" type="text" required />
+                          <input name="referencia" className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" placeholder="Últimos 6 dígitos" type="text" required minLength="4" pattern="[0-9]+" title="Ingrese solo números" />
                         </div>
                         <div className="space-y-2 group">
                           <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Monto (€)</label>
@@ -350,6 +357,7 @@ export default function PaymentPage() {
                             placeholder="50.00" 
                             type="number" 
                             step="0.01" 
+                            min="0.01"
                             value={payAll ? (50 * vehicles.length).toFixed(2) : "50.00"}
                             readOnly={payAll}
                             required 
