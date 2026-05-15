@@ -5,49 +5,70 @@ import { supabase } from '../lib/supabase'
 export default function AdminDashboard() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
-  const [stats, setStats] = useState([
-    { label: 'Total Solicitudes', value: '0', icon: 'assignment', color: 'text-primary' },
-    { label: 'clientes', value: '0', icon: 'group', color: 'text-primary' },
-    { label: 'Aprobados', value: '0', icon: 'check_circle', color: 'text-primary' },
-    { label: 'Rechazados', value: '0', icon: 'cancel', color: 'text-error' },
-    { label: 'En Espera', value: '0', icon: 'hourglass_empty', color: 'text-primary', pulse: true },
-  ])
-  const [vehicles, setVehicles] = useState([])
+  const [activeView, setActiveView] = useState('fleet') // 'fleet' or 'payments'
   const [fetching, setFetching] = useState(true)
+  
+  // Data States
+  const [vehicles, setVehicles] = useState([])
+  const [payments, setPayments] = useState([])
+  const [filterStatus, setFilterStatus] = useState('todos')
+  const [searchTerm, setSearchTerm] = useState('')
+
+  // Stats States
+  const [fleetStats, setFleetStats] = useState([])
+  const [paymentStats, setPaymentStats] = useState([])
 
   const fetchData = async () => {
+    setFetching(true)
     try {
-      const { count: totalVehicles } = await supabase.from('vehiculos').select('*', { count: 'exact', head: true })
-      const { count: totalClientes } = await supabase.from('clientes').select('*', { count: 'exact', head: true })
-      const { count: aprobados } = await supabase.from('vehiculos').select('*', { count: 'exact', head: true }).eq('estatus', 'aprobado')
-      const { count: rechazados } = await supabase.from('vehiculos').select('*', { count: 'exact', head: true }).eq('estatus', 'rechazado')
-      const { count: pendiente } = await supabase.from('vehiculos').select('*', { count: 'exact', head: true }).eq('estatus', 'pendiente')
+      // 1. Fetch Fleet Data & Stats
+      try {
+        const { data: vData } = await supabase
+          .from('vehiculos')
+          .select('*, clientes(nombre, apellido, correo, telefono)')
+          .order('created_at', { ascending: false })
 
-      setStats([
-        { label: 'Total Solicitudes', value: totalVehicles?.toString() || '0', icon: 'assignment', color: 'text-primary' },
-        { label: 'Clientes', value: totalClientes?.toString() || '0', icon: 'group', color: 'text-primary' },
-        { label: 'Aprobados', value: aprobados?.toString() || '0', icon: 'check_circle', color: 'text-primary' },
-        { label: 'Rechazados', value: rechazados?.toString() || '0', icon: 'cancel', color: 'text-error' },
-        { label: 'En Espera', value: pendiente?.toString() || '0', icon: 'hourglass_empty', color: 'text-primary', pulse: (pendiente || 0) > 0 },
-      ])
+        const { count: totalUsers } = await supabase.from('clientes').select('*', { count: 'exact', head: true })
+        
+        const vFiltered = vData || []
+        setVehicles(vFiltered)
+        
+        setFleetStats([
+          { label: 'Solicitudes', value: vFiltered.length, icon: 'assignment', color: 'text-primary' },
+          { label: 'Usuarios', value: totalUsers || 0, icon: 'group', color: 'text-primary' },
+          { label: 'Aprobados', value: vFiltered.filter(v => v.estatus === 'aprobado').length, icon: 'check_circle', color: 'text-primary' },
+          { label: 'Rechazados', value: vFiltered.filter(v => v.estatus === 'rechazado').length, icon: 'cancel', color: 'text-error' },
+          { label: 'En Espera', value: vFiltered.filter(v => v.estatus === 'pendiente').length, icon: 'hourglass_empty', color: 'text-primary' },
+        ])
+      } catch (e) { console.error('Error en Flota:', e) }
 
-      const { data, error } = await supabase
-        .from('vehiculos')
-        .select(`
-          *,
-          clientes (
-            nombre,
-            apellido,
-            correo,
-            telefono
-          )
-        `)
-        .order('created_at', { ascending: false })
+      // 2. Fetch Payments Data & Stats
+      try {
+        const { data: pData, error: pError } = await supabase
+          .from('pagos')
+          .select('*, vehiculos(marca, modelo, placa, clientes(nombre, apellido))') 
+          .order('fecha_registro_sistema', { ascending: false }) // Corregido: nombre real de la columna
 
-      if (error) throw error
-      setVehicles(data || [])
+        if (pError) throw pError
+        
+        const pFiltered = pData || []
+        setPayments(pFiltered)
+
+        setPaymentStats([
+          { label: 'Reportados', value: pFiltered.length, icon: 'payments', color: 'text-primary' },
+          { label: 'En Espera', value: pFiltered.filter(p => p.estatus === 'pendiente').length, icon: 'history', color: 'text-primary' },
+          { label: 'Aprobados', value: pFiltered.filter(p => p.estatus === 'aprobado').length, icon: 'verified', color: 'text-primary' },
+          { label: 'Rechazados', value: pFiltered.filter(p => p.estatus === 'rechazado').length, icon: 'block', color: 'text-error' },
+        ])
+      } catch (e) { 
+        console.error('Error en Pagos:', e)
+        setPaymentStats([
+          { label: 'Error: ' + (e.message || 'Desconocido'), value: '!', icon: 'error', color: 'text-error' }
+        ])
+      }
+
     } catch (err) {
-      console.error('Error fetching dashboard data:', err)
+      console.error('Error general dashboard:', err)
     } finally {
       setFetching(false)
     }
@@ -56,41 +77,40 @@ export default function AdminDashboard() {
   useEffect(() => {
     const checkAdmin = async () => {
       const { data: { user } } = await supabase.auth.getUser()
-      if (!user) {
-        navigate('/login-admin')
-        return
-      }
+      if (!user) { navigate('/login-admin'); return }
 
-      const { data: profile } = await supabase
-        .from('clientes')
-        .select('is_admin')
-        .eq('id', user.id)
-        .single()
-
+      const { data: profile } = await supabase.from('clientes').select('is_admin').eq('id', user.id).single()
       if (!profile?.is_admin) {
         await supabase.auth.signOut()
         navigate('/login-admin')
         return
       }
-      
       setLoading(false)
       fetchData()
     }
     checkAdmin()
   }, [navigate])
 
-  const handleUpdateStatus = async (id, newStatus) => {
-    try {
-      const { error } = await supabase
-        .from('vehiculos')
-        .update({ estatus: newStatus })
-        .eq('id', id)
+  const handleUpdateVehicle = async (id, newStatus) => {
+    const { error } = await supabase.from('vehiculos').update({ estatus: newStatus }).eq('id', id)
+    if (error) alert(error.message)
+    else fetchData()
+  }
 
-      if (error) throw error
-      fetchData()
-    } catch (err) {
-      alert('Error al actualizar: ' + err.message)
+  const handleUpdatePayment = async (id, newStatus) => {
+    let motivo = null
+    if (newStatus === 'rechazado') {
+      motivo = prompt('Indique el motivo del rechazo del pago:')
+      if (!motivo) return
     }
+    
+    const { error } = await supabase.from('pagos').update({ 
+      estatus: newStatus,
+      motivo_rechazo: motivo 
+    }).eq('id', id)
+
+    if (error) alert(error.message)
+    else fetchData()
   }
 
   const handleLogout = async () => {
@@ -98,136 +118,199 @@ export default function AdminDashboard() {
     window.location.href = '/login-admin'
   }
 
+  // Filters Logic
+  const filteredVehicles = vehicles.filter(v => {
+    const matchesStatus = filterStatus === 'todos' || v.estatus === filterStatus
+    const matchesSearch = (v.marca + v.modelo + v.placa + (v.clientes?.nombre || '')).toLowerCase().includes(searchTerm.toLowerCase())
+    return matchesStatus && matchesSearch
+  })
+
+  const filteredPayments = payments.filter(p => {
+    const matchesStatus = filterStatus === 'todos' || p.estatus === filterStatus
+    const searchString = `${p.referencia_pago || ''} ${p.vehiculos?.marca || ''} ${p.vehiculos?.placa || ''}`.toLowerCase()
+    const matchesSearch = searchString.includes(searchTerm.toLowerCase())
+    return matchesStatus && matchesSearch
+  })
+
   if (loading || fetching) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-primary"></div>
-          <p className="font-mono text-[10px] text-primary uppercase tracking-[0.3em] animate-pulse">Sincronizando Base de Datos...</p>
-        </div>
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-primary"></div>
       </div>
     )
   }
 
   return (
     <div className="min-h-screen bg-background text-on-surface font-grotesk flex flex-col md:flex-row">
-      {/* Sidebar Desktop */}
+      {/* Sidebar */}
       <aside className="w-full md:w-80 md:h-screen bg-surface-container border-r border-outline-variant py-8 px-6 flex flex-col md:fixed left-0 top-0 z-50">
         <div className="mb-12">
           <h1 className="font-anybody text-2xl font-black text-primary italic uppercase tracking-tighter">ADMIN CORE</h1>
-          <p className="font-mono text-[9px] text-outline uppercase tracking-widest mt-1">Top Speed Event Management</p>
+          <p className="font-mono text-[9px] text-outline uppercase tracking-widest mt-1 tracking-tighter">Control Center v2.0</p>
         </div>
 
-        <nav className="flex-1 space-y-2">
-          <div className="bg-primary/10 border-l-4 border-primary px-4 py-3 flex items-center gap-3 text-primary">
+        <nav className="flex-1 space-y-4">
+          <button 
+            onClick={() => { setActiveView('fleet'); setFilterStatus('todos'); }}
+            className={`w-full flex items-center gap-3 px-4 py-3 font-anybody uppercase italic text-xs font-bold transition-all border-l-4 ${activeView === 'fleet' ? 'bg-primary/10 border-primary text-primary' : 'border-transparent text-outline hover:bg-white/5'}`}
+          >
             <span className="material-symbols-outlined text-xl">garage</span>
-            <span className="font-anybody uppercase italic text-xs font-bold">Gestión de Flota</span>
-          </div>
+            Gestión de Flota
+          </button>
+          
+          <button 
+            onClick={() => { setActiveView('payments'); setFilterStatus('todos'); }}
+            className={`w-full flex items-center gap-3 px-4 py-3 font-anybody uppercase italic text-xs font-bold transition-all border-l-4 ${activeView === 'payments' ? 'bg-primary/10 border-primary text-primary' : 'border-transparent text-outline hover:bg-white/5'}`}
+          >
+            <span className="material-symbols-outlined text-xl">payments</span>
+            Gestión de Pagos
+          </button>
         </nav>
 
-        <button 
-          onClick={handleLogout}
-          className="mt-auto flex items-center gap-3 text-error hover:bg-error/10 p-4 transition-all uppercase font-anybody italic font-bold text-xs"
-        >
-          <span className="material-symbols-outlined">logout</span>
-          Cerrar Sesión
+        <button onClick={handleLogout} className="mt-auto flex items-center gap-3 text-error hover:bg-error/10 p-4 transition-all uppercase font-anybody italic font-bold text-xs">
+          <span className="material-symbols-outlined">logout</span> Cerrar Sesión
         </button>
       </aside>
 
       {/* Main Area */}
       <main className="flex-1 md:ml-80 p-6 md:p-12">
-        <header className="mb-12">
-          <h2 className="font-anybody text-4xl md:text-5xl font-black italic uppercase tracking-tighter">
-            Control de <span className="text-primary text-neon">Aprobaciones</span>
-          </h2>
-          <div className="h-1 w-24 bg-primary mt-4"></div>
+        <header className="mb-12 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div>
+            <h2 className="font-anybody text-4xl md:text-5xl font-black italic uppercase tracking-tighter">
+              {activeView === 'fleet' ? 'Gestión de' : 'Validación de'} <span className="text-primary text-neon">{activeView === 'fleet' ? 'Flota' : 'Pagos'}</span>
+            </h2>
+            <div className="h-1 w-24 bg-primary mt-4"></div>
+          </div>
+
+          <div className="flex flex-col md:flex-row gap-4">
+            <input 
+              type="text" 
+              placeholder="Buscar..." 
+              className="bg-surface-container-high border border-outline-variant px-4 py-2 font-anybody italic text-xs outline-none focus:border-primary"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            <select 
+              className="bg-surface-container-high border border-outline-variant px-4 py-2 font-anybody italic text-xs outline-none"
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+            >
+              <option value="todos">Todos los Estados</option>
+              <option value="pendiente">En Revisión</option>
+              <option value="aprobado">Aprobados</option>
+              <option value="rechazado">Rechazados</option>
+            </select>
+          </div>
         </header>
 
-        {/* Stats */}
+        {/* Dynamic Stats */}
         <section className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-12">
-          {stats.map(stat => (
+          {(activeView === 'fleet' ? fleetStats : paymentStats).map(stat => (
             <div key={stat.label} className="bg-surface-container-low border border-white/5 p-5">
-              <div className="flex justify-between items-start mb-2">
-                <span className="font-mono text-[8px] text-outline uppercase tracking-widest">{stat.label}</span>
-                <span className={`material-symbols-outlined ${stat.color} text-lg`}>{stat.icon}</span>
-              </div>
+              <span className="font-mono text-[8px] text-outline uppercase tracking-widest block mb-2">{stat.label}</span>
               <p className={`font-anybody text-2xl font-black italic ${stat.color}`}>{stat.value}</p>
             </div>
           ))}
         </section>
 
-        {/* Vehicle List */}
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          {vehicles.map(car => (
-            <div key={car.id} className="bg-surface-container-lowest border border-outline-variant p-6 flex flex-col lg:flex-row gap-6 relative group">
-              {/* Image Preview */}
-              <div className="w-full lg:w-48 flex flex-col gap-2">
-                <div className="h-32 bg-black overflow-hidden border border-outline-variant relative">
-                   <img src={car.foto_frontal_url} className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500" alt="front" />
-                   <div className="absolute top-0 right-0 bg-primary px-1.5 py-0.5 text-[8px] font-mono text-background font-bold uppercase">FRONT</div>
+        {/* Content View */}
+        <div className="space-y-6">
+          {activeView === 'fleet' ? (
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+              {filteredVehicles.map(car => (
+                <div key={car.id} className="bg-surface-container-lowest border border-outline-variant p-6 flex flex-col lg:flex-row gap-6 group">
+                  <div className="w-full lg:w-40 space-y-2">
+                    <img src={car.foto_frontal_url} className="h-24 w-full object-cover border border-white/5 grayscale group-hover:grayscale-0 transition-all" alt="front" />
+                    <img src={car.foto_trasera_url} className="h-24 w-full object-cover border border-white/5 grayscale group-hover:grayscale-0 transition-all" alt="rear" />
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex justify-between mb-4">
+                      <h3 className="font-anybody text-xl font-black italic uppercase leading-tight">{car.marca} {car.modelo}<br/><span className="text-primary text-xs font-mono not-italic font-normal">[{car.placa}]</span></h3>
+                      <span className={`px-2 py-1 text-[8px] font-bold uppercase border ${car.estatus === 'aprobado' ? 'border-primary text-primary' : car.estatus === 'rechazado' ? 'border-error text-error' : 'border-orange-400 text-orange-400'}`}>{car.estatus === 'pendiente' ? 'REVISIÓN' : car.estatus}</span>
+                    </div>
+                    <div className="text-[10px] font-mono text-outline mb-6">
+                      <p className="text-white">{car.clientes?.nombre} {car.clientes?.apellido}</p>
+                      <p>{car.clientes?.telefono}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      {car.estatus === 'pendiente' ? (
+                        <>
+                          <button onClick={() => handleUpdateVehicle(car.id, 'aprobado')} className="flex-1 bg-primary/20 text-primary border border-primary/40 py-2 font-anybody italic font-bold uppercase text-[10px] hover:bg-primary hover:text-background transition-all">Aprobar</button>
+                          <button onClick={() => handleUpdateVehicle(car.id, 'rechazado')} className="flex-1 bg-error/10 text-error border border-error/40 py-2 font-anybody italic font-bold uppercase text-[10px] hover:bg-error hover:text-white transition-all">Rechazar</button>
+                        </>
+                      ) : (
+                        <button onClick={() => handleUpdateVehicle(car.id, 'pendiente')} className="w-full border border-outline-variant text-outline py-2 font-mono text-[9px] uppercase hover:border-primary hover:text-primary transition-all">Re-evaluar</button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="h-32 bg-black overflow-hidden border border-outline-variant relative">
-                   <img src={car.foto_trasera_url} className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500" alt="rear" />
-                   <div className="absolute top-0 right-0 bg-primary px-1.5 py-0.5 text-[8px] font-mono text-background font-bold uppercase">REAR</div>
-                </div>
-              </div>
-
-              {/* Data */}
-              <div className="flex-1 flex flex-col">
-                <div className="flex justify-between items-start mb-4">
-                   <div>
-                     <span className="bg-primary/20 text-primary px-2 py-0.5 font-anybody italic font-bold text-[11px] border border-primary/30 uppercase">{car.placa || 'Sin Placa'}</span>
-                     <h3 className="font-anybody text-xl font-black italic uppercase mt-2">{car.marca} {car.modelo} {car.anio}</h3>
-                   </div>
-                   <div className={`px-2 py-1 font-mono text-[8px] uppercase font-bold border ${
-                     car.estatus === 'aprobado' ? 'border-green-500 text-green-500 bg-green-500/10' : 
-                     car.estatus === 'rechazado' ? 'border-red-500 text-red-500 bg-red-500/10' : 
-                     'border-orange-500 text-orange-500 bg-orange-500/10'
-                   }`}>
-                     {car.estatus}
-                   </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 mb-6 text-[10px] font-mono uppercase tracking-widest text-outline">
-                   <div className="p-2 bg-surface-container-high/30 border border-white/5">
-                      <p className="text-primary mb-1">Dueño:</p>
-                      <p className="text-white font-bold">{car.clientes?.nombre} {car.clientes?.apellido}</p>
-                   </div>
-                   <div className="p-2 bg-surface-container-high/30 border border-white/5">
-                      <p className="text-primary mb-1">Contacto:</p>
-                      <p className="text-white font-bold">{car.clientes?.telefono}</p>
-                      <p className="lowercase opacity-60 text-[8px]">{car.clientes?.correo}</p>
-                   </div>
-                </div>
-
-                <div className="mt-auto flex gap-3">
-                   {car.estatus === 'pendiente' ? (
-                     <>
-                        <button 
-                          onClick={() => handleUpdateStatus(car.id, 'aprobado')}
-                          className="flex-1 bg-green-600 hover:bg-green-700 text-white font-anybody font-black italic py-3 text-xs uppercase transition-all shadow-lg active:scale-95"
-                        >
-                          Aprobar
-                        </button>
-                        <button 
-                          onClick={() => handleUpdateStatus(car.id, 'rechazado')}
-                          className="flex-1 bg-red-600 hover:bg-red-700 text-white font-anybody font-black italic py-3 text-xs uppercase transition-all shadow-lg active:scale-95"
-                        >
-                          Rechazar
-                        </button>
-                     </>
-                   ) : (
-                     <button 
-                       onClick={() => handleUpdateStatus(car.id, 'pendiente')}
-                       className="w-full border border-outline-variant text-outline font-mono text-[9px] py-3 uppercase tracking-widest hover:border-primary hover:text-primary transition-all"
-                     >
-                       Mover a Pendiente (Re-evaluar)
-                     </button>
-                   )}
-                </div>
-              </div>
+              ))}
             </div>
-          ))}
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-outline-variant font-mono text-[10px] text-outline uppercase tracking-widest">
+                    <th className="pb-4 pr-4">Comprobante</th>
+                    <th className="pb-4 px-4">Referencia / Vehículo</th>
+                    <th className="pb-4 px-4">Propietario</th>
+                    <th className="pb-4 px-4 text-right">Monto</th>
+                    <th className="pb-4 pl-4 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {filteredPayments.map(p => (
+                    <tr key={p.id} className="group hover:bg-white/[0.02] transition-all">
+                      <td className="py-4 pr-4">
+                        <a href={p.comprobante_url} target="_blank" rel="noreferrer" className="block w-20 h-12 bg-black overflow-hidden border border-white/10 relative">
+                          <img src={p.comprobante_url} className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all" alt="receipt" />
+                          <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <span className="material-symbols-outlined text-white text-xs">zoom_in</span>
+                          </div>
+                        </a>
+                      </td>
+                      <td className="py-4 px-4">
+                        <p className="font-anybody font-bold text-xs italic uppercase tracking-tight">{p.referencia_pago}</p>
+                        <p className="font-mono text-[10px] text-outline uppercase mt-1">
+                          {p.vehiculos ? `${p.vehiculos.marca} ${p.vehiculos.modelo} [${p.vehiculos.placa}]` : 'Cargando datos del vehículo...'}
+                        </p>
+                      </td>
+                      <td className="py-4 px-4">
+                        <p className="font-anybody font-bold text-[10px] uppercase">
+                          {p.vehiculos?.clientes ? `${p.vehiculos.clientes.nombre} ${p.vehiculos.clientes.apellido}` : 'Buscando propietario...'}
+                        </p>
+                      </td>
+                      <td className="py-4 px-4 text-right">
+                        <p className="font-anybody font-black text-primary text-sm italic">{p.monto_pagado}€</p>
+                      </td>
+                      <td className="py-4 pl-4 text-right">
+                        <div className="flex justify-end gap-2">
+                          {p.estatus === 'pendiente' ? (
+                            <>
+                              <button onClick={() => handleUpdatePayment(p.id, 'aprobado')} className="w-8 h-8 flex items-center justify-center bg-primary/20 text-primary border border-primary/40 hover:bg-primary hover:text-background transition-all"><span className="material-symbols-outlined text-sm">done</span></button>
+                              <button onClick={() => handleUpdatePayment(p.id, 'rechazado')} className="w-8 h-8 flex items-center justify-center bg-error/10 text-error border border-error/40 hover:bg-error hover:text-white transition-all"><span className="material-symbols-outlined text-sm">close</span></button>
+                            </>
+                          ) : (
+                            <div className="text-right">
+                                <span className={`px-2 py-1 text-[8px] font-bold uppercase border ${p.estatus === 'aprobado' ? 'border-primary text-primary' : 'border-error text-error'}`}>{p.estatus}</span>
+                                {p.estatus === 'rechazado' && p.motivo_rechazo && (
+                                    <p className="text-[8px] text-error mt-1 italic max-w-[150px] truncate" title={p.motivo_rechazo}>Motivo: {p.motivo_rechazo}</p>
+                                )}
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {filteredPayments.length === 0 && (
+                <div className="p-12 text-center border border-dashed border-outline-variant mt-6">
+                  <p className="font-mono text-[10px] text-outline uppercase tracking-widest">No se encontraron pagos con estos filtros</p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </main>
     </div>

@@ -14,38 +14,59 @@ export default function PaymentPage() {
   const [vehicles, setVehicles] = useState([])
   const [selectedVehicle, setSelectedVehicle] = useState(null)
   const [payAll, setPayAll] = useState(false)
+  const [payments, setPayments] = useState([])
   const [comprobanteFile, setComprobanteFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [refNumber, setRefNumber] = useState('')
 
-  useEffect(() => {
-    const fetchVehicles = async () => {
+  const fetchData = async () => {
+    try {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) {
         navigate('/login-participant')
         return
       }
 
-      const { data, error } = await supabase
+      // 1. Fetch Approved Vehicles
+      const { data: vData } = await supabase
         .from('vehiculos')
         .select('*')
         .eq('cliente_id', user.id)
         .eq('estatus', 'aprobado')
 
-      if (error) {
-        console.error('Error fetching vehicles:', error)
-      } else {
-        setVehicles(data || [])
+      // 2. Fetch Payments (Corregido y con actualización de estado)
+      const { data: pData, error: pError } = await supabase
+        .from('pagos')
+        .select('*, vehiculos(id, marca, modelo, placa, cliente_id)')
+        .order('fecha_registro_sistema', { ascending: false })
+      
+      setPayments(pData || [])
+
+      // 3. Filter vehicles
+      const paidVehicleIds = (pData || [])
+        .filter(p => p.estatus !== 'rechazado')
+        .map(p => p.vehiculo_id)
+
+      const availableVehicles = (vData || []).filter(v => !paidVehicleIds.includes(v.id))
+      setVehicles(availableVehicles)
+
+      if (availableVehicles.length > 0) {
         if (preSelectedVehicleId) {
-          const found = data.find(v => v.id === preSelectedVehicleId)
-          if (found) setSelectedVehicle(found)
-        } else if (data.length > 0) {
-          setSelectedVehicle(data[0])
+          const found = availableVehicles.find(v => v.id === preSelectedVehicleId)
+          setSelectedVehicle(found || availableVehicles[0])
+        } else {
+          setSelectedVehicle(availableVehicles[0])
         }
       }
+    } catch (err) {
+      console.error('Error fetching data:', err)
+    } finally {
+      setLoading(false)
     }
+  }
 
-    fetchVehicles()
+  useEffect(() => {
+    fetchData()
   }, [navigate, preSelectedVehicleId])
 
   const handleFileChange = (e) => {
@@ -56,7 +77,7 @@ export default function PaymentPage() {
     }
   }
 
-  // FUNCIÓN PARA COMPRIMIR Y CONVERTIR A WEBP (Igual que en vehículos)
+  // FUNCIÓN PARA COMPRIMIR Y CONVERTIR A WEBP
   const processImage = async (file) => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader()
@@ -138,7 +159,7 @@ export default function PaymentPage() {
         monto_pagado: 50.00,
         referencia_pago: `${referencia}-V${index + 1}`,
         comprobante_url: publicUrl,
-        verificado: false
+        estatus: 'pendiente'
       })) : [
         {
           vehiculo_id: selectedVehicle.id,
@@ -146,11 +167,11 @@ export default function PaymentPage() {
           monto_pagado: monto,
           referencia_pago: referencia,
           comprobante_url: publicUrl,
-          verificado: false
+          estatus: 'pendiente'
         }
       ]
 
-      console.log('Enviando datos a Supabase (Tabla: Pagos):', paymentRecords)
+      console.log('Enviando datos a Supabase (Tabla: pagos):', paymentRecords)
 
       const { error: paymentError } = await supabase
         .from('pagos')
@@ -164,6 +185,7 @@ export default function PaymentPage() {
 
       setRefNumber(referencia)
       setSubmitted(true)
+      fetchData() // Refresh everything
     } catch (err) {
       alert('Error al registrar pago: ' + err.message)
     } finally {
@@ -196,13 +218,13 @@ export default function PaymentPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 relative z-10">
-          {vehicles.length === 0 ? (
+          {(vehicles.length === 0 && payments.length === 0) ? (
             <div className="lg:col-span-12 bg-surface-container-lowest border border-red-500/20 p-12 text-center shadow-2xl">
               <div className="h-20 w-20 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-8">
                 <span className="material-symbols-outlined text-red-500 text-4xl">block</span>
               </div>
               <h2 className="font-anybody text-3xl font-black uppercase italic mb-4">Acceso Restringido</h2>
-              <p className="text-on-surface-variant mb-8 text-lg">No tiene ningún vehículo <span className="text-primary font-bold">APROBADO</span> para la Expo-Show.<br/>Por favor, espere a que el equipo técnico revise su solicitud.</p>
+              <p className="text-on-surface-variant mb-8 text-lg">No tiene ningún vehículo <span className="text-primary font-bold">APROBADO</span> pendiente por pagar.<br/>Por favor, espere a que el equipo técnico revise su solicitud.</p>
               <button 
                 onClick={() => navigate('/dashboard-user')}
                 className="bg-primary text-background font-anybody font-black italic uppercase py-4 px-10 shadow-glow-blue hover:shadow-glow-blue-lg active:scale-95 transition-all clip-corner"
@@ -214,79 +236,81 @@ export default function PaymentPage() {
             <>
               {/* Left Column */}
               <div className="lg:col-span-5 space-y-12">
-              <section className="border border-white/5 bg-surface-container-low p-6 relative overflow-hidden group">
-                <h3 className="font-mono text-[10px] text-outline uppercase mb-4 tracking-widest">Seleccionar Vehículo</h3>
-                <select 
-                  className="w-full bg-surface-container-high border-b-2 border-primary py-3 px-4 font-anybody italic text-sm text-white outline-none mb-6"
-                  value={payAll ? 'all' : (selectedVehicle?.id || '')}
-                  onChange={(e) => {
-                    if (e.target.value === 'all') {
-                      setPayAll(true)
-                      setSelectedVehicle(null)
-                    } else {
-                      setPayAll(false)
-                      setSelectedVehicle(vehicles.find(v => v.id === e.target.value))
-                    }
-                  }}
-                >
-                  {vehicles.length > 1 && (
-                    <option value="all" className="bg-primary text-background font-bold uppercase">
-                      --- PAGAR TODOS MIS VEHÍCULOS ({vehicles.length}) ---
-                    </option>
-                  )}
-                  {vehicles.map(v => (
-                    <option key={v.id} value={v.id} className="bg-surface-container-high">
-                      {v.marca} {v.modelo} ({v.anio})
-                    </option>
-                  ))}
-                </select>
-
-                {payAll ? (
-                  <div className="bg-primary/5 p-6 border border-primary/20 space-y-4">
-                    <div className="flex items-center gap-2 text-primary mb-4">
-                      <span className="material-symbols-outlined text-sm">inventory_2</span>
-                      <h3 className="font-anybody text-sm font-bold italic uppercase tracking-widest">Resumen de Flota ({vehicles.length})</h3>
-                    </div>
-                    
-                    <div className="max-h-48 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
+                {vehicles.length > 0 && (
+                  <section className="border border-white/5 bg-surface-container-low p-6 relative overflow-hidden group">
+                    <h3 className="font-mono text-[10px] text-outline uppercase mb-4 tracking-widest">Seleccionar Vehículo</h3>
+                    <select 
+                      className="w-full bg-surface-container-high border-b-2 border-primary py-3 px-4 font-anybody italic text-sm text-white outline-none mb-6"
+                      value={payAll ? 'all' : (selectedVehicle?.id || '')}
+                      onChange={(e) => {
+                        if (e.target.value === 'all') {
+                          setPayAll(true)
+                          setSelectedVehicle(null)
+                        } else {
+                          setPayAll(false)
+                          setSelectedVehicle(vehicles.find(v => v.id === e.target.value))
+                        }
+                      }}
+                    >
+                      {vehicles.length > 1 && (
+                        <option value="all" className="bg-primary text-background font-bold uppercase">
+                          --- PAGAR TODOS MIS VEHÍCULOS ({vehicles.length}) ---
+                        </option>
+                      )}
                       {vehicles.map(v => (
-                        <div key={v.id} className="flex items-center gap-3 bg-background/40 p-2 border border-white/5">
-                          <div className="w-10 h-10 bg-surface-container-high border border-white/10 shrink-0">
-                            <img src={v.foto_frontal_url} alt="" className="w-full h-full object-cover" />
-                          </div>
-                          <div>
-                            <p className="font-anybody text-[10px] font-bold uppercase italic leading-none">{v.marca} {v.modelo}</p>
-                            <p className="font-mono text-[8px] text-outline uppercase">{v.anio} • 50.00€</p>
+                        <option key={v.id} value={v.id} className="bg-surface-container-high">
+                          {v.marca} {v.modelo} ({v.anio})
+                        </option>
+                      ))}
+                    </select>
+
+                    {payAll ? (
+                      <div className="bg-primary/5 p-6 border border-primary/20 space-y-4">
+                        <div className="flex items-center gap-2 text-primary mb-4">
+                          <span className="material-symbols-outlined text-sm">inventory_2</span>
+                          <h3 className="font-anybody text-sm font-bold italic uppercase tracking-widest">Resumen de Flota ({vehicles.length})</h3>
+                        </div>
+                        
+                        <div className="max-h-48 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
+                          {vehicles.map(v => (
+                            <div key={v.id} className="flex items-center gap-3 bg-background/40 p-2 border border-white/5">
+                              <div className="w-10 h-10 bg-surface-container-high border border-white/10 shrink-0">
+                                <img src={v.foto_frontal_url} alt="" className="w-full h-full object-cover" />
+                              </div>
+                              <div>
+                                <p className="font-anybody text-[10px] font-bold uppercase italic leading-none">{v.marca} {v.modelo}</p>
+                                <p className="font-mono text-[8px] text-outline uppercase">{v.anio} • 50.00€</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="flex justify-between items-end border-t border-primary/20 mt-4 pt-4">
+                          <span className="font-mono text-[10px] text-outline uppercase text-primary">Total a Pagar</span>
+                          <span className="font-anybody text-3xl font-black text-primary text-neon-sm">{(50 * vehicles.length).toFixed(2)}€</span>
+                        </div>
+                      </div>
+                    ) : selectedVehicle && (
+                      <div className="flex flex-col md:flex-row gap-6 mt-4">
+                        <div className="w-full md:w-32 h-24 bg-surface-container-high border border-white/10 overflow-hidden">
+                          <img 
+                            alt="Vehicle" 
+                            className="w-full h-full object-cover" 
+                            src={selectedVehicle.foto_frontal_url || 'https://via.placeholder.com/400x300?text=SIN+FOTO'}
+                          />
+                        </div>
+                        <div className="flex-1">
+                          <h3 className="font-anybody text-lg font-bold italic uppercase mb-1">{selectedVehicle.marca} {selectedVehicle.modelo}</h3>
+                          <p className="font-mono text-[10px] text-primary uppercase tracking-widest">ESTATUS: {getStatusLabel(selectedVehicle.estatus)}</p>
+                          <div className="flex justify-between items-end border-t border-outline-variant/20 mt-4 pt-4">
+                            <span className="font-mono text-[10px] text-outline uppercase">Monto Inscripción</span>
+                            <span className="font-anybody text-2xl font-black text-primary text-neon-sm">50.00€</span>
                           </div>
                         </div>
-                      ))}
-                    </div>
-
-                    <div className="flex justify-between items-end border-t border-primary/20 mt-4 pt-4">
-                      <span className="font-mono text-[10px] text-outline uppercase text-primary">Total a Pagar</span>
-                      <span className="font-anybody text-3xl font-black text-primary text-neon-sm">{(50 * vehicles.length).toFixed(2)}€</span>
-                    </div>
-                  </div>
-                ) : selectedVehicle && (
-                  <div className="flex flex-col md:flex-row gap-6 mt-4">
-                    <div className="w-full md:w-32 h-24 bg-surface-container-high border border-white/10 overflow-hidden">
-                      <img 
-                        alt="Vehicle" 
-                        className="w-full h-full object-cover" 
-                        src={selectedVehicle.foto_frontal_url || 'https://via.placeholder.com/400x300?text=SIN+FOTO'}
-                      />
-                    </div>
-                    <div className="flex-1">
-                      <h3 className="font-anybody text-lg font-bold italic uppercase mb-1">{selectedVehicle.marca} {selectedVehicle.modelo}</h3>
-                      <p className="font-mono text-[10px] text-primary uppercase tracking-widest">ESTATUS: {getStatusLabel(selectedVehicle.estatus)}</p>
-                      <div className="flex justify-between items-end border-t border-outline-variant/20 mt-4 pt-4">
-                        <span className="font-mono text-[10px] text-outline uppercase">Monto Inscripción</span>
-                        <span className="font-anybody text-2xl font-black text-primary text-neon-sm">50.00€</span>
                       </div>
-                    </div>
-                  </div>
+                    )}
+                  </section>
                 )}
-              </section>
 
                 <section className="space-y-6">
                   <h2 className="font-anybody text-xl font-bold uppercase italic border-l-4 border-primary pl-4">Métodos de Pago</h2>
@@ -304,8 +328,8 @@ export default function PaymentPage() {
               </div>
 
               {/* Right Column */}
-              <div className="lg:col-span-7">
-                {!submitted ? (
+              <div className="lg:col-span-7 space-y-12">
+                {vehicles.length > 0 && !submitted ? (
                   <div className="bg-surface-container-lowest border border-white/5 p-8 md:p-12 shadow-2xl relative">
                     <h2 className="font-anybody text-2xl font-black uppercase italic mb-8">Registrar Pago</h2>
                     <form onSubmit={handleSubmit} className="space-y-8">
@@ -357,7 +381,7 @@ export default function PaymentPage() {
                       </button>
                     </form>
                   </div>
-                ) : (
+                ) : submitted ? (
                   <div className="bg-surface-container-lowest border border-primary/20 p-12 text-center shadow-2xl">
                     <div className="h-20 w-20 bg-primary/20 rounded-full flex items-center justify-center mx-auto mb-8">
                       <span className="material-symbols-outlined text-primary text-4xl">verified</span>
@@ -365,14 +389,61 @@ export default function PaymentPage() {
                     <h2 className="font-anybody text-3xl font-black uppercase italic mb-4">¡Pago Registrado!</h2>
                     <p className="text-on-surface-variant mb-8">Referencia: {refNumber}<br/>Tu pago está siendo verificado por el equipo técnico.</p>
                     <button 
-                      onClick={() => navigate('/dashboard-user')}
+                      onClick={() => setSubmitted(false)}
                       className="font-anybody font-bold italic uppercase text-primary hover:underline flex items-center justify-center gap-2 mx-auto"
                     >
-                      <span className="material-symbols-outlined">arrow_back</span>
-                      Volver al Panel
+                      <span className="material-symbols-outlined">add</span>
+                      Registrar otro pago
                     </button>
                   </div>
+                ) : (
+                   <div className="bg-surface-container-low/50 border border-white/5 p-8 text-center">
+                    <p className="text-sm text-outline uppercase font-mono tracking-widest">No hay más vehículos pendientes por pagar</p>
+                  </div>
                 )}
+
+                {/* Historial de Pagos Section */}
+                <section className="mt-12 space-y-6">
+                  <h2 className="font-anybody text-xl font-bold uppercase italic border-l-4 border-primary pl-4">Historial de Pagos</h2>
+                  <div className="space-y-4">
+                    {payments.length === 0 ? (
+                      <div className="p-8 border border-white/5 bg-surface-container-low text-center">
+                        <p className="text-sm text-outline uppercase font-mono tracking-widest">No hay pagos registrados aún</p>
+                      </div>
+                    ) : (
+                      payments.map(p => (
+                        <div key={p.id} className="flex flex-col md:flex-row items-start md:items-center justify-between p-4 border border-white/5 bg-surface-container-low hover:bg-surface-container-high transition-colors gap-4">
+                          <div className="flex items-center gap-4">
+                            <div className={`w-2 h-10 ${p.estatus === 'aprobado' ? 'bg-primary' : p.estatus === 'rechazado' ? 'bg-error' : 'bg-outline'} shrink-0`} />
+                            <div>
+                              <h4 className="font-anybody font-bold text-sm uppercase italic">
+                                {p.vehiculos?.marca} {p.vehiculos?.modelo} 
+                                <span className="ml-2 text-[10px] text-outline font-mono not-italic font-normal">[{p.vehiculos?.placa}]</span>
+                              </h4>
+                              <p className="font-mono text-[10px] text-outline uppercase tracking-wider">Ref: {p.referencia_pago} • {p.monto_pagado}€</p>
+                            </div>
+                          </div>
+                          
+                          <div className="flex items-center gap-6 w-full md:w-auto justify-between md:justify-end">
+                            <div className="text-right">
+                              <p className="font-mono text-[8px] text-outline uppercase mb-1">Estatus</p>
+                              <span className={`px-3 py-1 font-anybody italic text-[10px] font-bold uppercase tracking-widest border ${
+                                p.estatus === 'aprobado' ? 'border-primary text-primary bg-primary/5' : 
+                                p.estatus === 'rechazado' ? 'border-error text-error bg-error/5' : 
+                                'border-outline text-outline bg-white/5'
+                              }`}>
+                                {p.estatus === 'pendiente' ? 'En Revisión' : p.estatus}
+                              </span>
+                            </div>
+                            <a href={p.comprobante_url} target="_blank" rel="noreferrer" className="w-10 h-10 flex items-center justify-center bg-white/5 hover:bg-primary/20 transition-colors border border-white/10 group">
+                              <span className="material-symbols-outlined text-sm text-outline group-hover:text-primary">visibility</span>
+                            </a>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </section>
               </div>
             </>
           )}
