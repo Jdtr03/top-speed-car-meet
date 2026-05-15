@@ -7,7 +7,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState([
     { label: 'Total Solicitudes', value: '0', icon: 'assignment', color: 'text-primary' },
-    { label: 'Clientes', value: '0', icon: 'group', color: 'text-primary' },
+    { label: 'clientes', value: '0', icon: 'group', color: 'text-primary' },
     { label: 'Aprobados', value: '0', icon: 'check_circle', color: 'text-primary' },
     { label: 'Rechazados', value: '0', icon: 'cancel', color: 'text-error' },
     { label: 'En Espera', value: '0', icon: 'hourglass_empty', color: 'text-primary', pulse: true },

@@ -22,28 +22,34 @@ export default function AdminLogin() {
     setError(null)
 
     const formData = new FormData(e.target)
-    const email = formData.get('email').trim()
+    const usuario = formData.get('usuario').trim().toLowerCase()
     const password = formData.get('password')
 
     try {
-      const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
-
-      if (authError) throw authError
-
-      // Verificar estrictamente si es admin en la tabla de clientes
+      // 1. Verificar si el usuario existe y es admin en la tabla de clientes
       const { data: profile, error: profileError } = await supabase
         .from('clientes')
-        .select('is_admin')
-        .eq('id', data.user.id)
-        .single()
+        .select('correo, is_admin')
+        .eq('usuario', usuario)
+        .maybeSingle()
 
-      if (profileError || !profile?.is_admin) {
-        // SI NO ES ADMIN, LO SACAMOS INMEDIATAMENTE POR SEGURIDAD
-        await supabase.auth.signOut()
-        throw new Error('ACCESO DENEGADO: No tienes permisos de administrador.')
+      if (profileError) throw profileError
+      
+      if (!profile || !profile.is_admin) {
+        throw new Error('ACCESO DENEGADO: Usuario no encontrado o sin permisos.')
+      }
+
+      // 2. Intentar el login técnico con el correo asociado y la contraseña
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: profile.correo,
+        password: password,
+      })
+
+      if (authError) {
+        if (authError.message.includes('Invalid login credentials')) {
+          throw new Error('Contraseña incorrecta.')
+        }
+        throw authError
       }
 
       // Si todo está bien, va al dashboard
@@ -77,14 +83,14 @@ export default function AdminLogin() {
           <section className="bg-surface-container-lowest p-8 md:p-12 border border-white/5 shadow-2xl relative group overflow-hidden">
             <form onSubmit={handleLogin} className="space-y-8">
               <div className="space-y-2 group/input">
-                <label className="font-mono text-[10px] text-primary uppercase tracking-widest block" htmlFor="email">Email de Administrador</label>
+                <label className="font-mono text-[10px] text-primary uppercase tracking-widest block" htmlFor="usuario">Usuario Administrador</label>
                 <div className="relative border-b border-outline-variant group-focus-within/input:border-primary transition-all">
                    <input 
                      className="w-full bg-transparent border-0 py-4 px-0 font-anybody italic text-lg text-on-surface focus:ring-0 placeholder:text-surface-variant/40 outline-none" 
-                     id="email" 
-                     name="email" 
-                     placeholder="admin@topspeed.com" 
-                     type="email"
+                     id="usuario" 
+                     name="usuario" 
+                     placeholder="Ej: admin_master" 
+                     type="text"
                      required
                    />
                    <span className="absolute right-0 top-1/2 -translate-y-1/2 material-symbols-outlined text-outline-variant text-sm group-focus-within/input:text-primary transition-colors">admin_panel_settings</span>
@@ -129,3 +135,4 @@ export default function AdminLogin() {
     </div>
   )
 }
+

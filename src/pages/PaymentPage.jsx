@@ -13,6 +13,7 @@ export default function PaymentPage() {
   const [submitted, setSubmitted] = useState(false)
   const [vehicles, setVehicles] = useState([])
   const [selectedVehicle, setSelectedVehicle] = useState(null)
+  const [payAll, setPayAll] = useState(false)
   const [comprobanteFile, setComprobanteFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [refNumber, setRefNumber] = useState('')
@@ -29,6 +30,7 @@ export default function PaymentPage() {
         .from('vehiculos')
         .select('*')
         .eq('cliente_id', user.id)
+        .eq('estatus', 'aprobado')
 
       if (error) {
         console.error('Error fetching vehicles:', error)
@@ -98,7 +100,7 @@ export default function PaymentPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!selectedVehicle) {
+    if (!selectedVehicle && !payAll) {
       alert('Por favor selecciona un vehículo')
       return
     }
@@ -129,21 +131,36 @@ export default function PaymentPage() {
         .from('comprobantes-pago')
         .getPublicUrl(filePath)
 
-      // 2. Insert Payment Record
+      // 2. Prepare Data
+      const paymentRecords = payAll ? vehicles.map((v, index) => ({
+        vehiculo_id: v.id,
+        fecha_pago: fecha,
+        monto_pagado: 50.00,
+        referencia_pago: `${referencia}-V${index + 1}`,
+        comprobante_url: publicUrl,
+        verificado: false
+      })) : [
+        {
+          vehiculo_id: selectedVehicle.id,
+          fecha_pago: fecha,
+          monto_pagado: monto,
+          referencia_pago: referencia,
+          comprobante_url: publicUrl,
+          verificado: false
+        }
+      ]
+
+      console.log('Enviando datos a Supabase (Tabla: Pagos):', paymentRecords)
+
       const { error: paymentError } = await supabase
         .from('pagos')
-        .insert([
-          {
-            vehiculo_id: selectedVehicle.id,
-            fecha_pago: fecha,
-            monto_pago: monto,
-            referencia_pago: referencia,
-            comprobante_url: publicUrl,
-            verificado: false
-          }
-        ])
+        .insert(paymentRecords)
 
-      if (paymentError) throw paymentError
+      if (paymentError) {
+        console.error('Error detallado de Supabase:', paymentError)
+        alert(`ERROR DB: ${paymentError.message}\nDetalle: ${paymentError.details || 'ninguno'}`)
+        throw paymentError
+      }
 
       setRefNumber(referencia)
       setSubmitted(true)
@@ -179,120 +196,186 @@ export default function PaymentPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 relative z-10">
-          {/* Left Column */}
-          <div className="lg:col-span-5 space-y-12">
-            <section className="border border-white/5 bg-surface-container-low p-6 relative overflow-hidden group">
-              <h3 className="font-mono text-[10px] text-outline uppercase mb-4 tracking-widest">Seleccionar Vehículo</h3>
-              <select 
-                className="w-full bg-surface-container-high border-b-2 border-primary py-3 px-4 font-anybody italic text-sm text-white outline-none mb-6"
-                value={selectedVehicle?.id || ''}
-                onChange={(e) => setSelectedVehicle(vehicles.find(v => v.id === e.target.value))}
+          {vehicles.length === 0 ? (
+            <div className="lg:col-span-12 bg-surface-container-lowest border border-red-500/20 p-12 text-center shadow-2xl">
+              <div className="h-20 w-20 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-8">
+                <span className="material-symbols-outlined text-red-500 text-4xl">block</span>
+              </div>
+              <h2 className="font-anybody text-3xl font-black uppercase italic mb-4">Acceso Restringido</h2>
+              <p className="text-on-surface-variant mb-8 text-lg">No tiene ningún vehículo <span className="text-primary font-bold">APROBADO</span> para la Expo-Show.<br/>Por favor, espere a que el equipo técnico revise su solicitud.</p>
+              <button 
+                onClick={() => navigate('/dashboard-user')}
+                className="bg-primary text-background font-anybody font-black italic uppercase py-4 px-10 shadow-glow-blue hover:shadow-glow-blue-lg active:scale-95 transition-all clip-corner"
               >
-                {vehicles.map(v => (
-                  <option key={v.id} value={v.id} className="bg-surface-container-high">
-                    {v.marca} {v.modelo} ({v.anio})
-                  </option>
-                ))}
-              </select>
-
-              {selectedVehicle && (
-                <div className="flex flex-col md:flex-row gap-6 mt-4">
-                  <div className="w-full md:w-32 h-24 bg-surface-container-high border border-white/10 overflow-hidden">
-                    <img 
-                      alt="Vehicle" 
-                      className="w-full h-full object-cover" 
-                      src={selectedVehicle.foto_frontal_url || 'https://via.placeholder.com/400x300?text=SIN+FOTO'}
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-anybody text-lg font-bold italic uppercase mb-1">{selectedVehicle.marca} {selectedVehicle.modelo}</h3>
-                    <p className="font-mono text-[10px] text-primary uppercase tracking-widest">ESTATUS: {getStatusLabel(selectedVehicle.estatus)}</p>
-                    <div className="flex justify-between items-end border-t border-outline-variant/20 mt-4 pt-4">
-                      <span className="font-mono text-[10px] text-outline uppercase">Monto Inscripción</span>
-                      <span className="font-anybody text-2xl font-black text-primary text-neon-sm">$50.00</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            <section className="space-y-6">
-              <h2 className="font-anybody text-xl font-bold uppercase italic border-l-4 border-primary pl-4">Métodos de Pago</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="border border-white/5 p-5 bg-surface-container-lowest">
-                  <p className="text-primary font-bold font-mono text-[10px] uppercase mb-2">Pago Móvil</p>
-                  <p className="text-xs text-on-surface-variant font-grotesk">Banesco (0134)<br/>RIF: J-50299100-3<br/>Telf: 0412-555-0199</p>
-                </div>
-                <div className="border border-white/5 p-5 bg-surface-container-lowest">
-                  <p className="text-primary font-bold font-mono text-[10px] uppercase mb-2">Zelle</p>
-                  <p className="text-xs text-on-surface-variant font-grotesk">payments@topspeed.com<br/>Owner: Top Speed Events</p>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          {/* Right Column */}
-          <div className="lg:col-span-7">
-            {!submitted ? (
-              <div className="bg-surface-container-lowest border border-white/5 p-8 md:p-12 shadow-2xl relative">
-                <h2 className="font-anybody text-2xl font-black uppercase italic mb-8">Registrar Pago</h2>
-                <form onSubmit={handleSubmit} className="space-y-8">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <div className="space-y-2 group">
-                      <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Fecha de Pago</label>
-                      <input name="fecha" className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" type="date" required />
-                    </div>
-                    <div className="space-y-2 group">
-                      <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Referencia</label>
-                      <input name="referencia" className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" placeholder="Últimos 6 dígitos" type="text" required />
-                    </div>
-                    <div className="space-y-2 group">
-                      <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Monto ($)</label>
-                      <input name="monto" className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" placeholder="50.00" type="number" step="0.01" defaultValue="50.00" required />
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Comprobante de Pago (Optimizado)</label>
-                    <label className="border-2 border-dashed border-outline-variant hover:border-primary transition-all rounded-lg h-48 flex flex-col items-center justify-center cursor-pointer bg-surface-container-high/20 overflow-hidden">
-                      <input type="file" className="hidden" accept="image/*" onChange={handleFileChange} required />
-                      {preview ? (
-                        <img src={preview} className="w-full h-full object-contain" />
-                      ) : (
-                        <>
-                          <span className="material-symbols-outlined text-4xl text-outline mb-2">upload_file</span>
-                          <p className="font-anybody text-xs font-bold uppercase italic">Sube tu comprobante</p>
-                        </>
-                      )}
-                    </label>
-                  </div>
-
-                  <button 
-                    disabled={loading}
-                    className="w-full bg-primary text-background font-anybody font-black italic uppercase py-6 shadow-glow-blue hover:shadow-glow-blue-lg active:scale-95 transition-all clip-corner disabled:opacity-50" 
-                    type="submit"
-                  >
-                    {loading ? 'OPTIMIZANDO...' : 'Confirmar Registro de Pago'}
-                  </button>
-                </form>
-              </div>
-            ) : (
-              <div className="bg-surface-container-lowest border border-primary/20 p-12 text-center shadow-2xl">
-                <div className="h-20 w-20 bg-primary/20 rounded-full flex items-center justify-center mx-auto mb-8">
-                  <span className="material-symbols-outlined text-primary text-4xl">verified</span>
-                </div>
-                <h2 className="font-anybody text-3xl font-black uppercase italic mb-4">¡Pago Registrado!</h2>
-                <p className="text-on-surface-variant mb-8">Referencia: {refNumber}<br/>Tu pago está siendo verificado por el equipo técnico.</p>
-                <button 
-                  onClick={() => navigate('/dashboard-user')}
-                  className="font-anybody font-bold italic uppercase text-primary hover:underline flex items-center justify-center gap-2 mx-auto"
+                Volver al Panel
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Left Column */}
+              <div className="lg:col-span-5 space-y-12">
+              <section className="border border-white/5 bg-surface-container-low p-6 relative overflow-hidden group">
+                <h3 className="font-mono text-[10px] text-outline uppercase mb-4 tracking-widest">Seleccionar Vehículo</h3>
+                <select 
+                  className="w-full bg-surface-container-high border-b-2 border-primary py-3 px-4 font-anybody italic text-sm text-white outline-none mb-6"
+                  value={payAll ? 'all' : (selectedVehicle?.id || '')}
+                  onChange={(e) => {
+                    if (e.target.value === 'all') {
+                      setPayAll(true)
+                      setSelectedVehicle(null)
+                    } else {
+                      setPayAll(false)
+                      setSelectedVehicle(vehicles.find(v => v.id === e.target.value))
+                    }
+                  }}
                 >
-                  <span className="material-symbols-outlined">arrow_back</span>
-                  Volver al Panel
-                </button>
+                  {vehicles.length > 1 && (
+                    <option value="all" className="bg-primary text-background font-bold uppercase">
+                      --- PAGAR TODOS MIS VEHÍCULOS ({vehicles.length}) ---
+                    </option>
+                  )}
+                  {vehicles.map(v => (
+                    <option key={v.id} value={v.id} className="bg-surface-container-high">
+                      {v.marca} {v.modelo} ({v.anio})
+                    </option>
+                  ))}
+                </select>
+
+                {payAll ? (
+                  <div className="bg-primary/5 p-6 border border-primary/20 space-y-4">
+                    <div className="flex items-center gap-2 text-primary mb-4">
+                      <span className="material-symbols-outlined text-sm">inventory_2</span>
+                      <h3 className="font-anybody text-sm font-bold italic uppercase tracking-widest">Resumen de Flota ({vehicles.length})</h3>
+                    </div>
+                    
+                    <div className="max-h-48 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
+                      {vehicles.map(v => (
+                        <div key={v.id} className="flex items-center gap-3 bg-background/40 p-2 border border-white/5">
+                          <div className="w-10 h-10 bg-surface-container-high border border-white/10 shrink-0">
+                            <img src={v.foto_frontal_url} alt="" className="w-full h-full object-cover" />
+                          </div>
+                          <div>
+                            <p className="font-anybody text-[10px] font-bold uppercase italic leading-none">{v.marca} {v.modelo}</p>
+                            <p className="font-mono text-[8px] text-outline uppercase">{v.anio} • 50.00€</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex justify-between items-end border-t border-primary/20 mt-4 pt-4">
+                      <span className="font-mono text-[10px] text-outline uppercase text-primary">Total a Pagar</span>
+                      <span className="font-anybody text-3xl font-black text-primary text-neon-sm">{(50 * vehicles.length).toFixed(2)}€</span>
+                    </div>
+                  </div>
+                ) : selectedVehicle && (
+                  <div className="flex flex-col md:flex-row gap-6 mt-4">
+                    <div className="w-full md:w-32 h-24 bg-surface-container-high border border-white/10 overflow-hidden">
+                      <img 
+                        alt="Vehicle" 
+                        className="w-full h-full object-cover" 
+                        src={selectedVehicle.foto_frontal_url || 'https://via.placeholder.com/400x300?text=SIN+FOTO'}
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-anybody text-lg font-bold italic uppercase mb-1">{selectedVehicle.marca} {selectedVehicle.modelo}</h3>
+                      <p className="font-mono text-[10px] text-primary uppercase tracking-widest">ESTATUS: {getStatusLabel(selectedVehicle.estatus)}</p>
+                      <div className="flex justify-between items-end border-t border-outline-variant/20 mt-4 pt-4">
+                        <span className="font-mono text-[10px] text-outline uppercase">Monto Inscripción</span>
+                        <span className="font-anybody text-2xl font-black text-primary text-neon-sm">50.00€</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+                <section className="space-y-6">
+                  <h2 className="font-anybody text-xl font-bold uppercase italic border-l-4 border-primary pl-4">Métodos de Pago</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="border border-white/5 p-5 bg-surface-container-lowest">
+                      <p className="text-primary font-bold font-mono text-[10px] uppercase mb-2">Pago Móvil</p>
+                      <p className="text-xs text-on-surface-variant font-grotesk">Banesco (0134)<br/>RIF: J-50299100-3<br/>Telf: 0412-555-0199</p>
+                    </div>
+                    <div className="border border-white/5 p-5 bg-surface-container-lowest">
+                      <p className="text-primary font-bold font-mono text-[10px] uppercase mb-2">Zelle</p>
+                      <p className="text-xs text-on-surface-variant font-grotesk">payments@topspeed.com<br/>Owner: Top Speed Events</p>
+                    </div>
+                  </div>
+                </section>
               </div>
-            )}
-          </div>
+
+              {/* Right Column */}
+              <div className="lg:col-span-7">
+                {!submitted ? (
+                  <div className="bg-surface-container-lowest border border-white/5 p-8 md:p-12 shadow-2xl relative">
+                    <h2 className="font-anybody text-2xl font-black uppercase italic mb-8">Registrar Pago</h2>
+                    <form onSubmit={handleSubmit} className="space-y-8">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div className="space-y-2 group">
+                          <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Fecha de Pago</label>
+                          <input name="fecha" className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" type="date" required />
+                        </div>
+                        <div className="space-y-2 group">
+                          <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Referencia</label>
+                          <input name="referencia" className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" placeholder="Últimos 6 dígitos" type="text" required />
+                        </div>
+                        <div className="space-y-2 group">
+                          <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Monto (€)</label>
+                          <input 
+                            name="monto" 
+                            className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" 
+                            placeholder="50.00" 
+                            type="number" 
+                            step="0.01" 
+                            value={payAll ? (50 * vehicles.length).toFixed(2) : "50.00"}
+                            readOnly={payAll}
+                            required 
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-4">
+                        <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Comprobante de Pago (Optimizado)</label>
+                        <label className="border-2 border-dashed border-outline-variant hover:border-primary transition-all rounded-lg h-48 flex flex-col items-center justify-center cursor-pointer bg-surface-container-high/20 overflow-hidden">
+                          <input type="file" className="hidden" accept="image/*" onChange={handleFileChange} required />
+                          {preview ? (
+                            <img src={preview} className="w-full h-full object-contain" />
+                          ) : (
+                            <>
+                              <span className="material-symbols-outlined text-4xl text-outline mb-2">upload_file</span>
+                              <p className="font-anybody text-xs font-bold uppercase italic">Sube tu comprobante</p>
+                            </>
+                          )}
+                        </label>
+                      </div>
+
+                      <button 
+                        disabled={loading}
+                        className="w-full bg-primary text-background font-anybody font-black italic uppercase py-6 shadow-glow-blue hover:shadow-glow-blue-lg active:scale-95 transition-all clip-corner disabled:opacity-50" 
+                        type="submit"
+                      >
+                        {loading ? 'OPTIMIZANDO...' : 'Confirmar Registro de Pago'}
+                      </button>
+                    </form>
+                  </div>
+                ) : (
+                  <div className="bg-surface-container-lowest border border-primary/20 p-12 text-center shadow-2xl">
+                    <div className="h-20 w-20 bg-primary/20 rounded-full flex items-center justify-center mx-auto mb-8">
+                      <span className="material-symbols-outlined text-primary text-4xl">verified</span>
+                    </div>
+                    <h2 className="font-anybody text-3xl font-black uppercase italic mb-4">¡Pago Registrado!</h2>
+                    <p className="text-on-surface-variant mb-8">Referencia: {refNumber}<br/>Tu pago está siendo verificado por el equipo técnico.</p>
+                    <button 
+                      onClick={() => navigate('/dashboard-user')}
+                      className="font-anybody font-bold italic uppercase text-primary hover:underline flex items-center justify-center gap-2 mx-auto"
+                    >
+                      <span className="material-symbols-outlined">arrow_back</span>
+                      Volver al Panel
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </main>
     </div>

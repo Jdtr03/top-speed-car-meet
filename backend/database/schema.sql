@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS public.clientes (
     nombre VARCHAR(100) NOT NULL,
     apellido VARCHAR(100) NOT NULL,
     correo VARCHAR(255) UNIQUE NOT NULL,
+    usuario VARCHAR(50) UNIQUE, -- Para login de admin
     telefono VARCHAR(20),
     is_admin BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
@@ -21,7 +22,7 @@ CREATE TABLE IF NOT EXISTS public.vehiculos (
     anio INTEGER NOT NULL,
     cilindraje VARCHAR(20),
     tipo_vehiculo VARCHAR(50) NOT NULL, -- Ej: JDM, Euro, Muscle
-    status VARCHAR(20) DEFAULT 'revision' CHECK (status IN ('revision', 'aprobado', 'rechazado')),
+    estatus VARCHAR(20) DEFAULT 'pendiente' CHECK (estatus IN ('pendiente', 'aprobado', 'rechazado')),
     motivo_rechazo TEXT,
     foto_frontal_url TEXT,
     foto_trasera_url TEXT,
