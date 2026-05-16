@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { getLocalExchangeRate, syncExchangeRateWithBCV } from '../lib/exchangeRate'
 
 export default function AdminDashboard() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [activeView, setActiveView] = useState('fleet') // 'fleet' or 'payments'
   const [fetching, setFetching] = useState(true)
+  const [exchangeRate, setExchangeRate] = useState(null)
+  const [syncingRate, setSyncingRate] = useState(false)
   
   // Data States
   const [vehicles, setVehicles] = useState([])
@@ -21,6 +24,9 @@ export default function AdminDashboard() {
   const fetchData = async () => {
     setFetching(true)
     try {
+      const rateData = await getLocalExchangeRate('EUR')
+      setExchangeRate(rateData)
+
       // 1. Fetch Fleet Data & Stats
       try {
         const { data: vData } = await supabase
@@ -100,6 +106,10 @@ export default function AdminDashboard() {
           console.log('Cambio detectado en pagos (Admin), refrescando...')
           fetchData()
         })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tasas_cambio' }, () => {
+          console.log('Cambio detectado en tasa de cambio (Admin), refrescando...')
+          fetchData()
+        })
         .subscribe()
     }
     
@@ -130,6 +140,37 @@ export default function AdminDashboard() {
 
     if (error) alert(error.message)
     else fetchData()
+  }
+
+  const handleSyncRate = async () => {
+    setSyncingRate(true)
+    const result = await syncExchangeRateWithBCV()
+    if (result.success) {
+      alert(`Tasa sincronizada automáticamente: ${result.valor} Bs/EUR`)
+      fetchData()
+    } else {
+      // Fallback manual si la API pública falla o no existe
+      const manualRate = prompt(`La API automática está caída o bloqueada.\n\nPor favor, introduce la tasa manual en Bs por Euro (ej. 42.50):`)
+      
+      if (manualRate !== null) {
+        const parsedRate = parseFloat(manualRate.replace(',', '.'))
+        if (!isNaN(parsedRate) && parsedRate > 0) {
+          const { error } = await supabase.from('tasas_cambio').insert([
+            { moneda: 'EUR', valor: parsedRate, origen: 'MANUAL_FALLBACK' }
+          ])
+          
+          if (error) {
+            alert('Error guardando tasa manual: ' + error.message)
+          } else {
+            alert('Tasa manual guardada con éxito.')
+            fetchData()
+          }
+        } else {
+          alert('Monto inválido. Debe ser un número mayor a 0.')
+        }
+      }
+    }
+    setSyncingRate(false)
   }
 
   const handleLogout = async () => {
@@ -201,6 +242,30 @@ export default function AdminDashboard() {
             Inscripciones Finalizadas
           </button>
         </nav>
+        
+        {/* Widget Tasa de Cambio */}
+        <div className="mt-8 mb-4 p-4 border border-primary/20 bg-primary/5 rounded">
+          <p className="font-mono text-[10px] text-primary uppercase mb-2">Tasa Oficial EUR (BCV)</p>
+          <div className="flex items-center justify-between mb-3">
+            <span className="font-anybody text-lg font-black text-white">
+              {exchangeRate ? `${exchangeRate.valor} Bs.` : '---'}
+            </span>
+            <span className="material-symbols-outlined text-outline text-sm">euro</span>
+          </div>
+          <button 
+            onClick={handleSyncRate}
+            disabled={syncingRate}
+            className="w-full flex items-center justify-center gap-2 bg-surface-container-high border border-outline-variant py-2 text-xs font-anybody uppercase hover:text-primary hover:border-primary transition-all disabled:opacity-50"
+          >
+            <span className={`material-symbols-outlined text-[14px] ${syncingRate ? 'animate-spin' : ''}`}>sync</span>
+            {syncingRate ? 'Sincronizando...' : 'Actualizar'}
+          </button>
+          {exchangeRate && (
+            <p className="font-mono text-[8px] text-outline mt-2 opacity-60">
+              Última act: {new Date(exchangeRate.fecha_actualizacion).toLocaleString()}
+            </p>
+          )}
+        </div>
 
         <button onClick={handleLogout} className="mt-auto flex items-center gap-3 text-error hover:bg-error/10 p-4 transition-all uppercase font-anybody italic font-bold text-xs">
           <span className="material-symbols-outlined">logout</span> Cerrar Sesión
@@ -324,7 +389,7 @@ export default function AdminDashboard() {
                         </p>
                       </td>
                       <td className="py-4 px-4 text-right">
-                        <p className="font-anybody font-black text-primary text-sm italic">{p.monto_pagado}€</p>
+                        <p className="font-anybody font-black text-primary text-sm italic">{p.monto_pagado} {p.monto_pagado > 500 ? 'Bs.' : '€'}</p>
                       </td>
                       <td className="py-4 pl-4 text-right">
                         <div className="flex justify-end gap-2">

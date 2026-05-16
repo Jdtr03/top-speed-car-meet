@@ -68,7 +68,7 @@ export default function ParticipantLogin() {
   return (
     <div className="min-h-screen bg-background text-on-surface font-grotesk flex flex-col relative overflow-hidden">
       <Navbar />
-      
+
       <div className="fixed inset-0 z-0 bg-carbon opacity-10"></div>
       <div className="absolute inset-0 bg-gradient-to-tr from-black via-transparent to-primary/5 pointer-events-none"></div>
 
@@ -89,26 +89,26 @@ export default function ParticipantLogin() {
               <div className="space-y-2 group/input">
                 <label className="font-mono text-[10px] text-primary uppercase tracking-widest block" htmlFor="cedula">Cédula de Identidad</label>
                 <div className="relative border-b border-outline-variant group-focus-within/input:border-primary transition-all">
-                   <input 
-                     className="w-full bg-transparent border-0 py-4 px-0 font-anybody italic text-lg text-on-surface focus:ring-0 placeholder:text-surface-variant/40 outline-none uppercase" 
-                     id="cedula" 
-                     name="cedula" 
-                     placeholder="V12345678" 
-                     type="text"
-                     required
-                   />
-                   <span className="absolute right-0 top-1/2 -translate-y-1/2 material-symbols-outlined text-outline-variant text-sm group-focus-within/input:text-primary transition-colors">badge</span>
-                 </div>
+                  <input
+                    className="w-full bg-transparent border-0 py-4 px-0 font-anybody italic text-lg text-on-surface focus:ring-0 placeholder:text-surface-variant/40 outline-none uppercase"
+                    id="cedula"
+                    name="cedula"
+                    placeholder="V12345678"
+                    type="text"
+                    required
+                  />
+                  <span className="absolute right-0 top-1/2 -translate-y-1/2 material-symbols-outlined text-outline-variant text-sm group-focus-within/input:text-primary transition-colors">badge</span>
+                </div>
               </div>
 
               <div className="space-y-2 group/input">
                 <label className="font-mono text-[10px] text-primary uppercase tracking-widest block" htmlFor="telefono">Número de Teléfono</label>
                 <div className="relative border-b border-outline-variant group-focus-within/input:border-primary transition-all">
-                  <input 
-                    className="w-full bg-transparent border-0 py-4 px-0 font-anybody italic text-lg text-on-surface focus:ring-0 placeholder:text-surface-variant/40 outline-none" 
-                    id="telefono" 
-                    name="telefono" 
-                    placeholder="04121234567" 
+                  <input
+                    className="w-full bg-transparent border-0 py-4 px-0 font-anybody italic text-lg text-on-surface focus:ring-0 placeholder:text-surface-variant/40 outline-none"
+                    id="telefono"
+                    name="telefono"
+                    placeholder="04121234567"
                     type="tel"
                     required
                   />
@@ -123,8 +123,8 @@ export default function ParticipantLogin() {
               )}
 
               <div className="pt-6">
-                <button 
-                  className="w-full bg-primary text-background font-anybody font-black italic text-lg py-4 flex items-center justify-center gap-3 shadow-glow-blue hover:shadow-glow-blue-lg active:scale-95 transition-all clip-corner disabled:opacity-50" 
+                <button
+                  className="w-full bg-primary text-background font-anybody font-black italic text-lg py-4 flex items-center justify-center gap-3 shadow-glow-blue hover:shadow-glow-blue-lg active:scale-95 transition-all clip-corner disabled:opacity-50"
                   type="submit"
                   disabled={loading}
                 >
@@ -133,8 +133,11 @@ export default function ParticipantLogin() {
                 </button>
               </div>
 
-              <div className="flex items-center justify-between font-mono text-[9px] pt-4 uppercase tracking-widest opacity-60">
-                <Link className="text-outline hover:text-primary transition-colors" to="/register">¿No tienes cuenta? Regístrate</Link>
+              <div className="flex items-center justify-between font-mono text-[12px] pt-4 uppercase tracking-widest text-neutral-400">
+                <span>¿No tienes cuenta?</span>
+                <Link className="text-primary font-bold hover:underline transition-all ml-1" to="/register">
+                  Regístrate
+                </Link>
               </div>
             </form>
           </section>

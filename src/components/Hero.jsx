@@ -65,7 +65,7 @@ export default function Hero() {
           <p className="font-mono text-label-sm text-on-surface-variant mt-6">
             ENTRADAS A LA VENTA EN{' '}
             <a
-              href="https://maketiket.com.ve"
+              href="https://maketicket.online/evento.html?id=top-speed-2026"
               target="_blank"
               rel="noopener noreferrer"
               className="text-primary hover:underline font-bold transition-all"

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import { supabase } from '../lib/supabase'
+import { getLocalExchangeRate, calculateEquivalent } from '../lib/exchangeRate'
 
 export default function PaymentPage() {
   const navigate = useNavigate()
@@ -18,6 +19,13 @@ export default function PaymentPage() {
   const [comprobanteFile, setComprobanteFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [refNumber, setRefNumber] = useState('')
+  const [exchangeRate, setExchangeRate] = useState(null)
+  const [paymentMethod, setPaymentMethod] = useState('zelle')
+  const [manualMonto, setManualMonto] = useState('')
+
+  useEffect(() => {
+    setManualMonto('') // Obligar al usuario a escribirlo
+  }, [paymentMethod])
 
   const fetchData = async () => {
     try {
@@ -26,6 +34,10 @@ export default function PaymentPage() {
         navigate('/login-participant')
         return
       }
+
+      // Fetch Tasa de Cambio
+      const rateData = await getLocalExchangeRate('EUR')
+      setExchangeRate(rateData)
 
       // 1. Fetch Approved Vehicles
       const { data: vData } = await supabase
@@ -140,8 +152,15 @@ export default function PaymentPage() {
     setLoading(true)
     const formData = new FormData(e.target)
     const referencia = formData.get('referencia')
-    const monto = parseFloat(formData.get('monto'))
+    const montoRaw = formData.get('monto')
+    const monto = parseFloat(montoRaw.replace(',', '.'))
     const fecha = formData.get('fecha')
+
+    if (isNaN(monto)) {
+      alert('El monto calculado no es válido o está cargando. Intente de nuevo en unos segundos.')
+      setLoading(false)
+      return
+    }
 
     try {
       // 1. Optimizar y Subir Comprobante
@@ -159,11 +178,13 @@ export default function PaymentPage() {
         .from('comprobantes-pago')
         .getPublicUrl(filePath)
 
+      const montoPerVehicle = payAll ? (monto / vehicles.length).toFixed(2) : monto;
+
       // 2. Prepare Data
       const paymentRecords = payAll ? vehicles.map((v, index) => ({
         vehiculo_id: v.id,
         fecha_pago: fecha,
-        monto_pagado: 50.00,
+        monto_pagado: montoPerVehicle,
         referencia_pago: `${referencia}-V${index + 1}`,
         comprobante_url: publicUrl,
         estatus: 'pendiente'
@@ -293,8 +314,18 @@ export default function PaymentPage() {
                         </div>
 
                         <div className="flex justify-between items-end border-t border-primary/20 mt-4 pt-4">
-                          <span className="font-mono text-[10px] text-outline uppercase text-primary">Total a Pagar</span>
-                          <span className="font-anybody text-3xl font-black text-primary text-neon-sm">{(50 * vehicles.length).toFixed(2)}€</span>
+                          <div>
+                             <span className="font-mono text-[10px] text-outline uppercase text-primary block">Total a Pagar</span>
+                             {exchangeRate && (
+                               <span className="font-mono text-[9px] text-outline uppercase">Ref BCV: {exchangeRate.valor} Bs/€</span>
+                             )}
+                          </div>
+                          <div className="text-right">
+                            <span className="font-anybody text-3xl font-black text-primary text-neon-sm block">{(50 * vehicles.length).toFixed(2)}€</span>
+                            {exchangeRate && (
+                               <span className="font-mono text-xs text-on-surface-variant font-bold">~ {calculateEquivalent(50 * vehicles.length, exchangeRate.valor).montoBolivares} Bs.</span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     ) : selectedVehicle && (
@@ -310,8 +341,18 @@ export default function PaymentPage() {
                           <h3 className="font-anybody text-lg font-bold italic uppercase mb-1">{selectedVehicle.marca} {selectedVehicle.modelo}</h3>
                           <p className="font-mono text-[10px] text-primary uppercase tracking-widest">ESTATUS: {getStatusLabel(selectedVehicle.estatus)}</p>
                           <div className="flex justify-between items-end border-t border-outline-variant/20 mt-4 pt-4">
-                            <span className="font-mono text-[10px] text-outline uppercase">Monto Inscripción</span>
-                            <span className="font-anybody text-2xl font-black text-primary text-neon-sm">50.00€</span>
+                            <div>
+                               <span className="font-mono text-[10px] text-outline uppercase block">Monto Inscripción</span>
+                               {exchangeRate && (
+                                 <span className="font-mono text-[9px] text-outline uppercase">Ref BCV: {exchangeRate.valor} Bs/€</span>
+                               )}
+                            </div>
+                            <div className="text-right">
+                              <span className="font-anybody text-2xl font-black text-primary text-neon-sm block">50.00€</span>
+                              {exchangeRate && (
+                                 <span className="font-mono text-xs text-on-surface-variant font-bold">~ {calculateEquivalent(50, exchangeRate.valor).montoBolivares} Bs.</span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -341,6 +382,34 @@ export default function PaymentPage() {
                     <h2 className="font-anybody text-2xl font-black uppercase italic mb-8">Registrar Pago</h2>
                     <form onSubmit={handleSubmit} className="space-y-8">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div className="space-y-2 group col-span-1 md:col-span-2">
+                          <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Método de Pago</label>
+                          <div className="flex gap-6 mt-2">
+                            <label className="flex items-center gap-2 cursor-pointer group/radio">
+                              <input 
+                                type="radio" 
+                                name="metodo" 
+                                value="zelle" 
+                                checked={paymentMethod === 'zelle'} 
+                                onChange={() => setPaymentMethod('zelle')} 
+                                className="accent-primary w-4 h-4" 
+                              />
+                              <span className={`font-anybody italic uppercase text-xs font-bold transition-colors ${paymentMethod === 'zelle' ? 'text-primary' : 'text-outline group-hover/radio:text-white'}`}>Zelle (EUR/USD)</span>
+                            </label>
+                            <label className="flex items-center gap-2 cursor-pointer group/radio">
+                              <input 
+                                type="radio" 
+                                name="metodo" 
+                                value="pagomovil" 
+                                checked={paymentMethod === 'pagomovil'} 
+                                onChange={() => setPaymentMethod('pagomovil')} 
+                                className="accent-primary w-4 h-4" 
+                              />
+                              <span className={`font-anybody italic uppercase text-xs font-bold transition-colors ${paymentMethod === 'pagomovil' ? 'text-primary' : 'text-outline group-hover/radio:text-white'}`}>Pago Móvil (Bs.)</span>
+                            </label>
+                          </div>
+                        </div>
+
                         <div className="space-y-2 group">
                           <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Fecha de Pago</label>
                           <input name="fecha" className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" type="date" required max={new Date().toISOString().split('T')[0]} />
@@ -349,19 +418,26 @@ export default function PaymentPage() {
                           <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Referencia</label>
                           <input name="referencia" className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" placeholder="Últimos 6 dígitos" type="text" required minLength="4" pattern="[0-9]+" title="Ingrese solo números" />
                         </div>
-                        <div className="space-y-2 group">
-                          <label className="font-mono text-[10px] text-outline uppercase tracking-widest">Monto (€)</label>
+                        <div className="space-y-2 group col-span-1 md:col-span-2">
+                          <label className="font-mono text-[10px] text-outline uppercase tracking-widest">
+                            {paymentMethod === 'zelle' ? 'Monto (€)' : 'Monto (Bs.)'}
+                          </label>
                           <input 
                             name="monto" 
-                            className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody" 
-                            placeholder="50.00" 
-                            type="number" 
-                            step="0.01" 
-                            min="0.01"
-                            value={payAll ? (50 * vehicles.length).toFixed(2) : "50.00"}
-                            readOnly={payAll}
+                            className="w-full bg-transparent border-b border-outline-variant focus:border-primary outline-none py-3 font-anybody text-xl font-bold text-primary placeholder:text-primary/30" 
+                            placeholder={
+                              paymentMethod === 'zelle' 
+                                ? (payAll ? (50 * vehicles.length).toFixed(2) : "50.00")
+                                : (exchangeRate ? calculateEquivalent(payAll ? 50 * vehicles.length : 50, exchangeRate.valor)?.montoBolivares || "Monto en Bs." : "Cargando tasa...")
+                            }
+                            type="text" 
+                            value={manualMonto}
+                            onChange={(e) => setManualMonto(e.target.value)}
                             required 
                           />
+                          {paymentMethod === 'pagomovil' && exchangeRate && (
+                            <p className="font-mono text-[9px] text-outline mt-1 uppercase">Calculado a Tasa BCV: {exchangeRate.valor} Bs/€</p>
+                          )}
                         </div>
                       </div>
 
@@ -428,7 +504,7 @@ export default function PaymentPage() {
                                 {p.vehiculos?.marca} {p.vehiculos?.modelo} 
                                 <span className="ml-2 text-[10px] text-outline font-mono not-italic font-normal">[{p.vehiculos?.placa}]</span>
                               </h4>
-                              <p className="font-mono text-[10px] text-outline uppercase tracking-wider">Ref: {p.referencia_pago} • {p.monto_pagado}€</p>
+                              <p className="font-mono text-[10px] text-outline uppercase tracking-wider">Ref: {p.referencia_pago} • {p.monto_pagado} {p.monto_pagado > 500 ? 'Bs.' : '€'}</p>
                             </div>
                           </div>
                           
