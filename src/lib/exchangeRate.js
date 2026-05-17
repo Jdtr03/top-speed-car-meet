@@ -23,6 +23,55 @@ export const getLocalExchangeRate = async (moneda = 'EUR') => {
 }
 
 /**
+ * Consulta la tasa oficial del euro activa aplicando la regla del fin de semana (BCV).
+ * Busca tasas futuras o actuales, y hace fallback a la última tasa pasada disponible.
+ */
+export const obtenerEuroActivo = async () => {
+  try {
+    // Obtenemos la fecha de hoy en formato YYYY-MM-DD
+    const today = new Date().toISOString().split('T')[0];
+
+    // Intento 1: Buscar la tasa vigente futura o actual (>= hoy) ASC limit 1
+    // (Ej: Si es sábado, y la tasa se publicó el viernes para el lunes, la fecha_vigencia será el lunes y será >= hoy).
+    const { data: futureRate, error: futureError } = await supabase
+      .from('tasas_cambio')
+      .select('*')
+      .eq('moneda', 'EUR')
+      .eq('origen', 'BCV')
+      .gte('fecha_vigencia', today)
+      .order('fecha_vigencia', { ascending: true })
+      .limit(1)
+      .single();
+
+    if (!futureError && futureRate) {
+      return futureRate;
+    }
+
+    // Plan B: Fallback a la última tasa disponible en el pasado (<= hoy) DESC limit 1
+    const { data: pastRate, error: pastError } = await supabase
+      .from('tasas_cambio')
+      .select('*')
+      .eq('moneda', 'EUR')
+      .eq('origen', 'BCV')
+      .lte('fecha_vigencia', today)
+      .order('fecha_vigencia', { ascending: false })
+      .limit(1)
+      .single();
+
+    if (!pastError && pastRate) {
+      return pastRate;
+    }
+
+    // Plan C: Fallback a getLocalExchangeRate general si no hay 'BCV'
+    return getLocalExchangeRate('EUR');
+
+  } catch (err) {
+    console.error('Error fetching active euro rate:', err);
+    return null;
+  }
+}
+
+/**
  * Sincroniza la tasa de cambio con la API del BCV y la guarda en la base de datos.
  * Esta función está pensada para ser ejecutada por el Administrador o un Cron Job.
  */

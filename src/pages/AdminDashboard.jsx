@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { getLocalExchangeRate, syncExchangeRateWithBCV } from '../lib/exchangeRate'
+import { obtenerEuroActivo, syncExchangeRateWithBCV } from '../lib/exchangeRate'
 
 export default function AdminDashboard() {
   const navigate = useNavigate()
@@ -24,7 +24,7 @@ export default function AdminDashboard() {
   const fetchData = async () => {
     setFetching(true)
     try {
-      const rateData = await getLocalExchangeRate('EUR')
+      const rateData = await obtenerEuroActivo()
       setExchangeRate(rateData)
 
       // 1. Fetch Fleet Data & Stats
@@ -211,7 +211,7 @@ export default function AdminDashboard() {
   return (
     <div className="min-h-screen bg-background text-on-surface font-grotesk flex flex-col md:flex-row">
       {/* Sidebar */}
-      <aside className="w-full md:w-80 md:h-screen bg-surface-container border-r border-outline-variant py-8 px-6 flex flex-col md:fixed left-0 top-0 z-50">
+      <aside className="hidden md:flex w-80 h-screen bg-surface-container border-r border-outline-variant py-8 px-6 flex-col fixed left-0 top-0 z-50">
         <div className="mb-12">
           <h1 className="font-anybody text-2xl font-black text-primary italic uppercase tracking-tighter">ADMIN CORE</h1>
           <p className="font-mono text-[9px] text-outline uppercase tracking-widest mt-1 tracking-tighter">Control Center v2.0</p>
@@ -260,9 +260,35 @@ export default function AdminDashboard() {
             <span className={`material-symbols-outlined text-[14px] ${syncingRate ? 'animate-spin' : ''}`}>sync</span>
             {syncingRate ? 'Sincronizando...' : 'Actualizar'}
           </button>
+          <button 
+            onClick={async () => {
+              const manualRate = prompt('Introduce la tasa manual en Bs por Euro (ej. 42.50):');
+              if (manualRate !== null) {
+                const parsedRate = parseFloat(manualRate.replace(',', '.'));
+                if (!isNaN(parsedRate) && parsedRate > 0) {
+                  const today = new Date().toISOString().split('T')[0];
+                  const { error } = await supabase.from('tasas_cambio').upsert([
+                    { 
+                      moneda: 'EUR', 
+                      valor: parsedRate, 
+                      origen: 'BCV', // Guardamos como BCV para que funcione en el fin de semana también
+                      fecha_vigencia: today 
+                    }
+                  ], { onConflict: 'moneda, fecha_vigencia' });
+                  
+                  if (error) alert('Error guardando tasa manual: ' + error.message);
+                  else { alert('Tasa manual guardada con éxito.'); fetchData(); }
+                } else alert('Monto inválido.');
+              }
+            }}
+            className="w-full mt-2 flex items-center justify-center gap-2 bg-surface-container-high border border-outline-variant py-2 text-xs font-anybody uppercase hover:text-primary hover:border-primary transition-all"
+          >
+            <span className="material-symbols-outlined text-[14px]">edit</span>
+            Tasa Manual
+          </button>
           {exchangeRate && (
             <p className="font-mono text-[8px] text-outline mt-2 opacity-60">
-              Última act: {new Date(exchangeRate.fecha_actualizacion).toLocaleString()}
+              Vigencia: {exchangeRate.fecha_vigencia || new Date(exchangeRate.fecha_actualizacion).toLocaleDateString()}
             </p>
           )}
         </div>
@@ -273,7 +299,7 @@ export default function AdminDashboard() {
       </aside>
 
       {/* Main Area */}
-      <main className="flex-1 md:ml-80 p-6 md:p-12">
+      <main className="flex-1 md:ml-80 p-6 md:p-12 pb-28 md:pb-12">
         <header className="mb-12 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div>
             <h2 className="font-anybody text-4xl md:text-5xl font-black italic uppercase tracking-tighter">
@@ -323,13 +349,48 @@ export default function AdminDashboard() {
               {(activeView === 'finalized' ? filteredFinalized : filteredVehicles).map(car => (
                 <div key={car.id} className="bg-surface-container-lowest border border-outline-variant p-6 flex flex-col lg:flex-row gap-6 group">
                   <div className="w-full lg:w-40 space-y-2">
-                    <img src={car.foto_frontal_url} className="h-24 w-full object-cover border border-white/5 grayscale group-hover:grayscale-0 transition-all" alt="front" />
-                    <img src={car.foto_trasera_url} className="h-24 w-full object-cover border border-white/5 grayscale group-hover:grayscale-0 transition-all" alt="rear" />
+                    <a href={car.foto_frontal_url} target="_blank" rel="noreferrer" className="block h-24 w-full relative overflow-hidden border border-white/10 cursor-pointer group/img">
+                      <img src={car.foto_frontal_url} className="h-full w-full object-cover transition-all" alt="front" />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover/img:opacity-100 transition-opacity">
+                        <span className="material-symbols-outlined text-white text-sm">zoom_in</span>
+                      </div>
+                    </a>
+                    <a href={car.foto_trasera_url} target="_blank" rel="noreferrer" className="block h-24 w-full relative overflow-hidden border border-white/10 cursor-pointer group/img">
+                      <img src={car.foto_trasera_url} className="h-full w-full object-cover transition-all" alt="rear" />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover/img:opacity-100 transition-opacity">
+                        <span className="material-symbols-outlined text-white text-sm">zoom_in</span>
+                      </div>
+                    </a>
                   </div>
                   <div className="flex-1">
-                    <div className="flex justify-between mb-4">
-                      <h3 className="font-anybody text-xl font-black italic uppercase leading-tight">{car.marca} {car.modelo}<br/><span className="text-primary text-xs font-mono not-italic font-normal">[{car.placa}]</span></h3>
-                      <span className={`px-2 py-1 text-[8px] font-bold uppercase border ${car.estatus === 'aprobado' ? 'border-primary text-primary' : car.estatus === 'rechazado' ? 'border-error text-error' : 'border-orange-400 text-orange-400'}`}>{car.estatus === 'pendiente' ? 'REVISIÓN' : car.estatus}</span>
+                    <div className="flex flex-col gap-2 mb-4">
+                      <div className="flex justify-between items-center">
+                        <h3 className="font-anybody text-xl font-black italic uppercase leading-tight">{car.marca} {car.modelo}<br/><span className="text-primary text-xs font-mono not-italic font-normal">[{car.placa}]</span></h3>
+                      </div>
+                      {/* Estatus Vehículo */}
+                      <div className={`flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase border ${
+                        car.estatus === 'aprobado' ? 'border-green-500/40 text-green-400 bg-green-900/20' : 
+                        car.estatus === 'rechazado' ? 'border-error/40 text-error bg-error/10' : 
+                        'border-orange-400/40 text-orange-400 bg-orange-900/20'
+                      }`}>
+                        <span className="material-symbols-outlined text-[14px]">{car.estatus === 'aprobado' ? 'verified' : car.estatus === 'rechazado' ? 'cancel' : 'pending'}</span>
+                        <span>Vehículo: {car.estatus === 'pendiente' ? 'EN REVISIÓN' : car.estatus.toUpperCase()}</span>
+                      </div>
+                      {/* Estatus Pago */}
+                      {(() => {
+                        const hasApprovedPay = car.pagos && car.pagos.some(p => p.estatus === 'aprobado');
+                        const hasPendingPay = car.pagos && car.pagos.some(p => p.estatus === 'pendiente');
+                        const hasRejectedPay = car.pagos && car.pagos.some(p => p.estatus === 'rechazado');
+                        const payLabel = hasApprovedPay ? 'APROBADO' : hasPendingPay ? 'EN REVISIÓN' : hasRejectedPay ? 'RECHAZADO' : 'SIN PAGO';
+                        const payColor = hasApprovedPay ? 'border-green-500/40 text-green-400 bg-green-900/20' : hasPendingPay ? 'border-yellow-500/40 text-yellow-400 bg-yellow-900/20' : hasRejectedPay ? 'border-error/40 text-error bg-error/10' : 'border-neutral-500/40 text-neutral-400 bg-neutral-800/30';
+                        const payIcon = hasApprovedPay ? 'paid' : hasPendingPay ? 'schedule' : hasRejectedPay ? 'money_off' : 'credit_card_off';
+                        return (
+                          <div className={`flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase border ${payColor}`}>
+                            <span className="material-symbols-outlined text-[14px]">{payIcon}</span>
+                            <span>Pago: {payLabel}</span>
+                          </div>
+                        );
+                      })()}
                     </div>
                     <div className="text-[10px] font-mono text-outline mb-6">
                       <p className="text-white">{car.clientes?.nombre} {car.clientes?.apellido}</p>
@@ -363,6 +424,7 @@ export default function AdminDashboard() {
                     <th className="pb-4 px-4">Referencia / Vehículo</th>
                     <th className="pb-4 px-4">Propietario</th>
                     <th className="pb-4 px-4 text-right">Monto</th>
+                    <th className="pb-4 px-4 text-right">Tasa</th>
                     <th className="pb-4 pl-4 text-right">Acciones</th>
                   </tr>
                 </thead>
@@ -389,7 +451,17 @@ export default function AdminDashboard() {
                         </p>
                       </td>
                       <td className="py-4 px-4 text-right">
-                        <p className="font-anybody font-black text-primary text-sm italic">{p.monto_pagado} {p.monto_pagado > 500 ? 'Bs.' : '€'}</p>
+                        <p className="font-anybody font-black text-primary text-sm italic">{p.monto_pagado} {p.moneda === 'BS' ? 'Bs.' : (p.monto_pagado > 500 ? 'Bs.' : '€')}</p>
+                        {p.metodo_pago && (
+                          <p className="font-mono text-[8px] text-outline uppercase mt-1">{p.metodo_pago === 'pagomovil' ? 'Pago Móvil' : 'Zelle'}</p>
+                        )}
+                      </td>
+                      <td className="py-4 px-4 text-right">
+                        {(p.moneda === 'BS' || (!p.moneda && p.monto_pagado > 500)) ? (
+                          <p className="font-mono text-xs text-on-surface-variant">{(p.monto_pagado / 50).toFixed(2)} <span className="text-[8px] text-outline">Bs/€</span></p>
+                        ) : (
+                          <p className="font-mono text-[9px] text-outline">N/A</p>
+                        )}
                       </td>
                       <td className="py-4 pl-4 text-right">
                         <div className="flex justify-end gap-2">
@@ -421,6 +493,54 @@ export default function AdminDashboard() {
           )}
         </div>
       </main>
+
+      {/* ─── Mobile Bottom Nav (Admin) ─── */}
+      <nav className="md:hidden fixed bottom-0 left-0 w-full z-50 rounded-t-2xl
+        bg-surface-container-lowest/95 backdrop-blur-lg
+        border-t border-outline-variant/20 shadow-[0_-4px_20px_rgba(0,0,0,0.5)]
+        flex justify-around items-center px-2 pb-2 pt-2">
+        <button
+          onClick={() => { setActiveView('fleet'); setFilterStatus('todos'); }}
+          className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-xl
+            transition-all duration-150 scale-90
+            ${activeView === 'fleet'
+              ? 'text-primary bg-primary/10'
+              : 'text-on-surface-variant hover:text-primary hover:bg-surface-variant/40'}`}
+        >
+          <span className="material-symbols-outlined text-[22px]">garage</span>
+          <span className="font-mono text-[9px] tracking-wider">Flota</span>
+        </button>
+        <button
+          onClick={() => { setActiveView('payments'); setFilterStatus('todos'); }}
+          className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-xl
+            transition-all duration-150 scale-90
+            ${activeView === 'payments'
+              ? 'text-primary bg-primary/10'
+              : 'text-on-surface-variant hover:text-primary hover:bg-surface-variant/40'}`}
+        >
+          <span className="material-symbols-outlined text-[22px]">payments</span>
+          <span className="font-mono text-[9px] tracking-wider">Pagos</span>
+        </button>
+        <button
+          onClick={() => { setActiveView('finalized'); setFilterStatus('todos'); }}
+          className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-xl
+            transition-all duration-150 scale-90
+            ${activeView === 'finalized'
+              ? 'text-primary bg-primary/10'
+              : 'text-on-surface-variant hover:text-primary hover:bg-surface-variant/40'}`}
+        >
+          <span className="material-symbols-outlined text-[22px]">done_all</span>
+          <span className="font-mono text-[9px] tracking-wider">Completas</span>
+        </button>
+        <button
+          onClick={handleLogout}
+          className="flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-xl
+            transition-all duration-150 scale-90 text-error hover:bg-error/10"
+        >
+          <span className="material-symbols-outlined text-[22px]">logout</span>
+          <span className="font-mono text-[9px] tracking-wider">Salir</span>
+        </button>
+      </nav>
     </div>
   )
 }

@@ -93,7 +93,7 @@ export default function ParticipantLogin() {
                     className="w-full bg-transparent border-0 py-4 px-0 font-anybody italic text-lg text-on-surface focus:ring-0 placeholder:text-surface-variant/40 outline-none uppercase"
                     id="cedula"
                     name="cedula"
-                    placeholder="V12345678"
+                    placeholder="12345678"
                     type="text"
                     required
                   />

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
+import Navbar from '../components/Navbar'
 import { supabase } from '../lib/supabase'
 
 export default function UserDashboard() {
@@ -7,6 +8,7 @@ export default function UserDashboard() {
   const [loading, setLoading] = useState(true)
   const [userProfile, setUserProfile] = useState(null)
   const [vehicles, setVehicles] = useState([])
+  const [payments, setPayments] = useState([])
   const [fetching, setFetching] = useState(true)
 
   useEffect(() => {
@@ -71,41 +73,62 @@ export default function UserDashboard() {
   const fetchData = async (userId) => {
     setFetching(true)
     try {
-      const { data, error } = await supabase
+      // Fetch vehicles
+      const { data: vData, error: vError } = await supabase
         .from('vehiculos')
         .select('*')
         .eq('cliente_id', userId)
         .order('created_at', { ascending: false })
 
-      if (error) throw error
-      setVehicles(data || [])
+      if (vError) throw vError
+      setVehicles(vData || [])
+
+      // Fetch all payments for this user's vehicles
+      const vehicleIds = (vData || []).map(v => v.id)
+      if (vehicleIds.length > 0) {
+        const { data: pData } = await supabase
+          .from('pagos')
+          .select('*')
+          .in('vehiculo_id', vehicleIds)
+          .order('fecha_registro_sistema', { ascending: false })
+        
+        setPayments(pData || [])
+      } else {
+        setPayments([])
+      }
     } catch (err) {
-      console.error('Error fetching vehicles:', err)
+      console.error('Error fetching data:', err)
     } finally {
       setFetching(false)
     }
   }
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut()
-    window.location.href = '/login-participant'
+  // Obtener el estatus del pago para un vehículo determinado
+  const getPaymentStatus = (vehicleId) => {
+    const vehiclePayments = payments.filter(p => p.vehiculo_id === vehicleId)
+    if (vehiclePayments.length === 0) return 'sin_pago'
+    
+    // Prioridad: aprobado > pendiente > rechazado
+    if (vehiclePayments.some(p => p.estatus === 'aprobado')) return 'aprobado'
+    if (vehiclePayments.some(p => p.estatus === 'pendiente')) return 'pendiente'
+    return 'rechazado'
   }
 
-  const getStatusConfig = (status) => {
+  const getVehicleStatusConfig = (status) => {
     switch (status) {
       case 'aprobado':
         return { 
           label: 'Aprobado', 
           color: 'bg-green-900/50 text-green-400 border-green-500/30', 
           icon: 'verified',
-          progress: '100%'
+          dotColor: 'bg-green-400'
         }
       case 'rechazado':
         return { 
           label: 'Rechazado', 
           color: 'bg-red-900/50 text-red-400 border-red-500/30', 
           icon: 'cancel',
-          progress: '100%'
+          dotColor: 'bg-red-400'
         }
       case 'pendiente':
       default:
@@ -113,7 +136,41 @@ export default function UserDashboard() {
           label: 'En Revisión', 
           color: 'bg-orange-900/50 text-orange-400 border-orange-500/30', 
           icon: 'pending',
-          progress: '65%'
+          dotColor: 'bg-orange-400'
+        }
+    }
+  }
+
+  const getPaymentStatusConfig = (status) => {
+    switch (status) {
+      case 'aprobado':
+        return { 
+          label: 'Aprobado', 
+          color: 'bg-green-900/40 text-green-400 border-green-500/30',
+          icon: 'paid',
+          dotColor: 'bg-green-400'
+        }
+      case 'pendiente':
+        return { 
+          label: 'En Revisión', 
+          color: 'bg-yellow-900/40 text-yellow-400 border-yellow-500/30',
+          icon: 'schedule',
+          dotColor: 'bg-yellow-400'
+        }
+      case 'rechazado':
+        return { 
+          label: 'Rechazado', 
+          color: 'bg-red-900/40 text-red-400 border-red-500/30',
+          icon: 'money_off',
+          dotColor: 'bg-red-400'
+        }
+      case 'sin_pago':
+      default:
+        return { 
+          label: 'Sin Pago Cargado', 
+          color: 'bg-neutral-800/50 text-neutral-400 border-neutral-500/30',
+          icon: 'credit_card_off',
+          dotColor: 'bg-neutral-500'
         }
     }
   }
@@ -131,40 +188,7 @@ export default function UserDashboard() {
 
   return (
     <div className="min-h-screen bg-background text-on-surface font-grotesk flex flex-col">
-      {/* TopAppBar */}
-      <header className="fixed top-0 left-0 w-full z-50 h-20 bg-surface-container-low/80 backdrop-blur-md border-b border-outline-variant flex justify-between items-center px-4 md:px-16">
-        <div className="flex items-center gap-3 md:gap-6">
-          <button className="p-2 hover:bg-surface-variant transition-colors active:scale-95">
-            <span className="material-symbols-outlined text-primary">menu</span>
-          </button>
-          <Link to="/" className="font-anybody text-xl md:text-2xl font-black italic text-primary tracking-tighter uppercase">
-            TOP SPEED
-          </Link>
-        </div>
-        <div className="flex items-center gap-2 md:gap-4">
-          <div className="hidden lg:flex flex-col items-end mr-2">
-            <span className="font-anybody text-xs font-bold italic uppercase leading-none">{userProfile?.nombre} {userProfile?.apellido}</span>
-            <span className="font-mono text-[8px] text-outline uppercase tracking-widest">{userProfile?.cedula}</span>
-          </div>
-          <button
-            onClick={() => navigate('/payment')}
-            className="flex items-center gap-2 font-mono text-[9px] md:text-[10px] tracking-widest uppercase text-primary hover:bg-primary/10 px-3 md:px-4 py-2 border border-primary/20 transition-all"
-          >
-            <span className="material-symbols-outlined text-sm">payments</span>
-            <span className="hidden sm:inline">Pagos</span>
-          </button>
-          <button
-            onClick={handleLogout}
-            className="hidden sm:flex items-center gap-2 font-mono text-[10px] tracking-widest uppercase text-error hover:bg-error/10 px-4 py-2 border border-error/20 transition-all"
-          >
-            <span className="material-symbols-outlined text-sm">logout</span>
-            Salir
-          </button>
-          <div className="h-10 w-10 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center">
-            <span className="material-symbols-outlined text-primary">account_circle</span>
-          </div>
-        </div>
-      </header>
+      <Navbar />
 
       {/* Main Content */}
       <main className="flex-grow pt-32 pb-32 px-6 md:px-16 max-w-7xl mx-auto w-full relative">
@@ -176,6 +200,12 @@ export default function UserDashboard() {
             Mis <span className="text-primary text-neon">Vehículos</span>
           </h2>
           <div className="h-1 w-24 bg-primary mt-4 shadow-glow-blue"></div>
+          {userProfile && (
+            <div className="mt-4 flex items-center gap-3">
+              <span className="font-anybody text-sm font-bold italic uppercase">{userProfile.nombre} {userProfile.apellido}</span>
+              <span className="font-mono text-[9px] text-outline uppercase">• {userProfile.cedula}</span>
+            </div>
+          )}
         </header>
 
         {/* Bento Grid for Vehicles */}
@@ -192,22 +222,19 @@ export default function UserDashboard() {
             </div>
           ) : (
             vehicles.map(car => {
-              const config = getStatusConfig(car.estatus)
+              const vehicleConfig = getVehicleStatusConfig(car.estatus)
+              const paymentStatus = getPaymentStatus(car.id)
+              const paymentConfig = getPaymentStatusConfig(paymentStatus)
               return (
                 <div key={car.id} className="group bg-surface-container-lowest border border-outline-variant hover:border-primary/50 transition-all duration-500 overflow-hidden relative">
                   <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 pointer-events-none" />
 
                   <div className="aspect-[16/9] relative overflow-hidden bg-surface-container-high">
                     <img
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 grayscale group-hover:grayscale-0"
+                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                       src={car.foto_frontal_url || 'https://via.placeholder.com/400x300?text=SIN+FOTO'}
                       alt={car.modelo}
                     />
-                    <div className="absolute top-4 left-4">
-                      <span className={`px-3 py-1 font-mono text-[9px] uppercase italic tracking-widest border ${config.color}`}>
-                        {config.label}
-                      </span>
-                    </div>
                     {/* Placa en el preview */}
                     <div className="absolute bottom-4 right-4">
                       <span className="bg-black/80 text-white px-2 py-1 font-anybody italic font-bold text-[10px] border border-white/20">
@@ -217,35 +244,55 @@ export default function UserDashboard() {
                   </div>
 
                   <div className="p-6">
-                    <div className="flex justify-between items-start mb-6">
+                    <div className="flex justify-between items-start mb-4">
                       <div>
                         <p className="font-mono text-[9px] text-outline uppercase mb-1 tracking-widest">{car.marca} {car.anio}</p>
                         <h3 className="font-anybody text-xl font-bold uppercase italic leading-none">{car.modelo}</h3>
                       </div>
-                      <span className={`material-symbols-outlined ${car.estatus === 'aprobado' ? 'text-primary' : 'text-outline'} text-neon-sm`}>
-                        {config.icon}
-                      </span>
-                    </div>
-
-                    <div className="w-full h-1 bg-surface-container-highest mb-6 overflow-hidden">
-                      <div
-                        className="h-full bg-primary transition-all duration-1000 ease-out shadow-glow-blue"
-                        style={{ width: config.progress }}
-                      ></div>
-                    </div>
-
-                    <div className="flex justify-between items-center">
                       <span className="font-mono text-[10px] text-primary uppercase tracking-widest">{car.tipo_vehiculo}</span>
-                      {car.estatus === 'aprobado' && (
-                        <button 
-                          onClick={() => navigate(`/payment?vehicleId=${car.id}`)}
-                          className="font-mono text-[10px] uppercase text-primary hover:text-neon transition-colors flex items-center gap-1 group/btn"
-                        >
-                          PAGAR
-                          <span className="material-symbols-outlined text-[16px] group-hover/btn:translate-x-1 transition-transform">payments</span>
-                        </button>
-                      )}
                     </div>
+
+                    {/* ═══ ESTATUS DEL VEHÍCULO ═══ */}
+                    <div className={`flex items-center gap-3 px-4 py-3 mb-2 border ${vehicleConfig.color} transition-all`}>
+                      <div className={`w-2 h-2 rounded-full ${vehicleConfig.dotColor} animate-pulse shrink-0`} />
+                      <span className="material-symbols-outlined text-[16px]">{vehicleConfig.icon}</span>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-mono text-[8px] uppercase tracking-widest opacity-70 leading-none">Vehículo</p>
+                        <p className="font-anybody text-xs font-bold italic uppercase leading-tight">{vehicleConfig.label}</p>
+                      </div>
+                    </div>
+
+                    {/* ═══ ESTATUS DEL PAGO ═══ */}
+                    <div className={`flex items-center gap-3 px-4 py-3 border ${paymentConfig.color} transition-all`}>
+                      <div className={`w-2 h-2 rounded-full ${paymentConfig.dotColor} ${paymentStatus === 'pendiente' ? 'animate-pulse' : ''} shrink-0`} />
+                      <span className="material-symbols-outlined text-[16px]">{paymentConfig.icon}</span>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-mono text-[8px] uppercase tracking-widest opacity-70 leading-none">Pago</p>
+                        <p className="font-anybody text-xs font-bold italic uppercase leading-tight">{paymentConfig.label}</p>
+                      </div>
+                    </div>
+
+                    {/* Botón de pagar solo si vehículo aprobado y no hay pago aprobado */}
+                    {car.estatus === 'aprobado' && paymentStatus !== 'aprobado' && (
+                      <button 
+                        onClick={() => navigate(`/payment?vehicleId=${car.id}`)}
+                        className="w-full mt-4 font-mono text-[10px] uppercase text-primary hover:bg-primary/10 py-3 border border-primary/30 transition-all flex items-center justify-center gap-2 group/btn"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">payments</span>
+                        {paymentStatus === 'rechazado' ? 'REINTENTAR PAGO' : 'REGISTRAR PAGO'}
+                        <span className="material-symbols-outlined text-[16px] group-hover/btn:translate-x-1 transition-transform">arrow_forward</span>
+                      </button>
+                    )}
+
+                    {/* Badge de inscripción completada */}
+                    {car.estatus === 'aprobado' && paymentStatus === 'aprobado' && (
+                      <div className="mt-4 bg-green-900/20 border border-green-500/30 py-3 text-center">
+                        <p className="font-anybody text-[10px] font-bold italic uppercase text-green-400 flex items-center justify-center gap-2">
+                          <span className="material-symbols-outlined text-sm">verified</span>
+                          Inscripción Completada
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
               )
@@ -255,13 +302,13 @@ export default function UserDashboard() {
           {/* Add Vehicle Placeholder */}
           <button
             onClick={() => navigate('/enroll-vehicle')}
-            className="group aspect-[16/9] md:aspect-auto border-2 border-dashed border-outline-variant hover:border-primary transition-all flex flex-col items-center justify-center p-8 bg-surface-container-low/30 min-h-[300px]"
+            className="group border-2 border-dashed border-outline-variant hover:border-primary transition-all flex flex-col items-center justify-center p-6 md:p-8 bg-surface-container-low/30 min-h-[180px] md:min-h-[300px]"
           >
-            <div className="h-16 w-16 rounded-full border border-outline-variant group-hover:border-primary flex items-center justify-center mb-4 transition-all">
-              <span className="material-symbols-outlined text-4xl text-outline group-hover:text-primary group-hover:scale-110 transition-all">add</span>
+            <div className="h-14 w-14 md:h-16 md:w-16 rounded-full border border-outline-variant group-hover:border-primary flex items-center justify-center mb-3 md:mb-4 transition-all">
+              <span className="material-symbols-outlined text-3xl md:text-4xl text-outline group-hover:text-primary group-hover:scale-110 transition-all">add</span>
             </div>
-            <p className="font-anybody text-lg font-bold italic uppercase group-hover:text-primary transition-colors">Inscribir Nuevo Vehículo</p>
-            <p className="font-mono text-[10px] text-outline uppercase mt-2 tracking-widest">Siguiente parada: El asfalto</p>
+            <p className="font-anybody text-base md:text-lg font-bold italic uppercase group-hover:text-primary transition-colors">Inscribir Nuevo Vehículo</p>
+            <p className="font-mono text-[9px] md:text-[10px] text-outline uppercase mt-2 tracking-widest">Siguiente parada: El asfalto</p>
           </button>
         </div>
 
@@ -282,32 +329,6 @@ export default function UserDashboard() {
           </div>
         </section>
       </main>
-
-      {/* Mobile Bottom Nav */}
-      <nav className="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center h-20 bg-surface-container-lowest/90 backdrop-blur-lg border-t border-outline-variant px-2 md:hidden">
-        <button className="flex flex-col items-center justify-center text-primary px-4 py-1">
-          <span className="material-symbols-outlined">dashboard</span>
-          <span className="font-mono text-[9px] uppercase mt-1">Panel</span>
-        </button>
-        <button
-          onClick={() => navigate('/enroll-vehicle')}
-          className="flex flex-col items-center justify-center text-outline px-4 py-1 hover:text-primary"
-        >
-          <span className="material-symbols-outlined">directions_car</span>
-          <span className="font-mono text-[9px] uppercase mt-1">Autos</span>
-        </button>
-        <button
-          onClick={() => navigate('/payment')}
-          className="flex flex-col items-center justify-center text-outline px-4 py-1 hover:text-primary"
-        >
-          <span className="material-symbols-outlined">payments</span>
-          <span className="font-mono text-[9px] uppercase mt-1">Pagos</span>
-        </button>
-        <button className="flex flex-col items-center justify-center text-outline px-4 py-1 hover:text-primary">
-          <span className="material-symbols-outlined">person</span>
-          <span className="font-mono text-[9px] uppercase mt-1">Perfil</span>
-        </button>
-      </nav>
     </div>
   )
 }

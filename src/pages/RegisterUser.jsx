@@ -108,17 +108,17 @@ export default function RegisterUser() {
             <form onSubmit={handleRegister} className="space-y-6 relative z-10">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2 group">
-                  <label className="font-mono text-[10px] tracking-widest uppercase text-primary" htmlFor="nombre">Nombre</label>
+                  <label className="font-mono text-[10px] tracking-widest uppercase text-primary" htmlFor="nombre">Nombres</label>
                   <input
                     className="w-full bg-transparent border-b border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 outline-none uppercase"
-                    id="nombre" name="nombre" placeholder="JUAN" type="text" required
+                    id="nombre" name="nombre" placeholder="JUAN JOSE" type="text" required
                   />
                 </div>
                 <div className="space-y-2 group">
-                  <label className="font-mono text-[10px] tracking-widest uppercase text-primary" htmlFor="apellido">Apellido</label>
+                  <label className="font-mono text-[10px] tracking-widest uppercase text-primary" htmlFor="apellido">Apellidos</label>
                   <input
                     className="w-full bg-transparent border-b border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 outline-none uppercase"
-                    id="apellido" name="apellido" placeholder="PÉREZ" type="text" required
+                    id="apellido" name="apellido" placeholder="PÉREZ GUTIÉRREZ" type="text" required
                   />
                 </div>
               </div>
@@ -128,7 +128,7 @@ export default function RegisterUser() {
                   <label className="font-mono text-[10px] tracking-widest uppercase text-primary" htmlFor="cedula">Cédula</label>
                   <input
                     className="w-full bg-transparent border-b border-outline-variant focus:border-primary focus:ring-0 text-on-surface font-grotesk py-3 outline-none uppercase"
-                    id="cedula" name="cedula" placeholder="V12345678" type="text" required
+                    id="cedula" name="cedula" placeholder="12345678" type="text" required
                   />
                 </div>
                 <div className="space-y-2 group">

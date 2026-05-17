@@ -1,31 +1,62 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-
-const links = [
-  { label: 'Home', href: '/', active: true },
-  { label: 'Login', href: '/login-participant', active: false },
-  { label: 'experiencia', href: '/#events', active: false },
-  { label: 'Info', href: '/#schedule', active: false },
-]
-
-const mobileLinks = [
-  { label: 'Home', icon: 'home', href: '/' },
-  { label: 'Login', icon: 'login', href: '/login-participant' },
-  { label: 'Cars', icon: 'directions_car', href: '/#events' },
-  { label: 'Info', icon: 'info', href: '/#schedule' },
-]
+import { supabase } from '../lib/supabase'
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [isLoggedIn, setIsLoggedIn] = useState(false)
   const location = useLocation()
   const activeLink = location.pathname + location.hash
+
+  // Páginas que pertenecen a la sección de usuario autenticado
+  const isAuthSection = ['/dashboard-user', '/enroll-vehicle', '/payment'].includes(location.pathname)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20)
     window.addEventListener('scroll', onScroll)
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      setIsLoggedIn(!!user)
+    }
+    checkAuth()
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsLoggedIn(!!session?.user)
+    })
+
+    return () => subscription.unsubscribe()
+  }, [])
+
+  // Links dinámicos: si está logueado en sección de usuario, cambia Login → Vehículos
+  const desktopLinks = isLoggedIn && isAuthSection
+    ? [
+        { label: 'Home', href: '/' },
+        { label: 'Vehículos', href: '/dashboard-user' },
+        { label: 'Pagos', href: '/payment' },
+      ]
+    : [
+        { label: 'Home', href: '/' },
+        { label: 'Login', href: '/login-participant' },
+        { label: 'Experiencia', href: '/#events' },
+        { label: 'Info', href: '/#schedule' },
+      ]
+
+  const mobileLinks = isLoggedIn && isAuthSection
+    ? [
+        { label: 'Home', icon: 'home', href: '/' },
+        { label: 'Vehículos', icon: 'directions_car', href: '/dashboard-user' },
+        { label: 'Pagos', icon: 'payments', href: '/payment' },
+      ]
+    : [
+        { label: 'Home', icon: 'home', href: '/' },
+        { label: 'Login', icon: 'login', href: '/login-participant' },
+        { label: 'Cars', icon: 'directions_car', href: '/#events' },
+        { label: 'Info', icon: 'info', href: '/#schedule' },
+      ]
 
   return (
     <>
@@ -36,15 +67,8 @@ export default function Navbar() {
           border-b border-outline-variant/30
           ${scrolled ? 'bg-background/95 backdrop-blur-md shadow-[0_4px_30px_rgba(0,0,0,0.6)]' : 'bg-background/80 backdrop-blur-sm'}`}
       >
-        {/* Left: hamburger + brand */}
+        {/* Left: brand */}
         <div className="flex items-center gap-4">
-          <button
-            onClick={() => setMenuOpen(!menuOpen)}
-            className="md:hidden text-on-surface-variant hover:text-primary transition-colors"
-            aria-label="Toggle menu"
-          >
-            <span className="material-symbols-outlined">{menuOpen ? 'close' : 'menu'}</span>
-          </button>
           <Link to="/" className="font-anybody text-headline-md italic tracking-tighter text-on-background hover:text-primary transition-colors">
             TOP SPEED
           </Link>
@@ -52,13 +76,12 @@ export default function Navbar() {
 
         {/* Centre: desktop nav */}
         <nav className="hidden md:flex gap-8">
-          {links.map(l => {
+          {desktopLinks.map(l => {
             const isActive = activeLink === l.href || (l.href === '/' && activeLink === '')
             return (
               <Link
                 key={l.label}
                 to={l.href}
-                onClick={() => setMenuOpen(false)}
                 className={`font-mono text-base tracking-widest transition-all duration-200 hover:scale-105
                   ${isActive ? 'text-primary scale-110 font-bold' : 'text-on-surface-variant hover:text-primary'}`}
               >
@@ -68,31 +91,22 @@ export default function Navbar() {
           })}
         </nav>
 
-        {/* Right: account icon */}
-        <Link to="/login-participant" className="text-primary hover:text-primary/80 transition-colors">
-          <span className="material-symbols-outlined">account_circle</span>
-        </Link>
-      </header>
-
-      {/* ─── Mobile Slide-down Menu ─── */}
-      <div
-        className={`fixed top-[57px] left-0 right-0 z-40 bg-surface-container-low border-b border-outline-variant/20
-          md:hidden transition-all duration-300 overflow-hidden
-          ${menuOpen ? 'max-h-64 opacity-100' : 'max-h-0 opacity-0'}`}
-      >
-        <nav className="flex flex-col px-6 py-4 gap-4">
-          {links.map(l => (
-            <Link
-              key={l.label}
-              to={l.href}
-              onClick={() => setMenuOpen(false)}
-              className="font-mono text-label-sm tracking-widest text-on-surface-variant hover:text-primary transition-colors py-2 border-b border-outline-variant/10"
+        {/* Right: Logout (solo en sección auth) o vacío */}
+        <div className="flex items-center gap-3">
+          {isLoggedIn && isAuthSection && (
+            <button
+              onClick={async () => {
+                await supabase.auth.signOut()
+                window.location.href = '/login-participant'
+              }}
+              className="hidden sm:flex items-center gap-2 font-mono text-[10px] tracking-widest uppercase text-error hover:bg-error/10 px-4 py-2 border border-error/20 transition-all"
             >
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-      </div>
+              <span className="material-symbols-outlined text-sm">logout</span>
+              Salir
+            </button>
+          )}
+        </div>
+      </header>
 
       {/* ─── Bottom Nav (Mobile) ─── */}
       <nav className="md:hidden fixed bottom-0 w-full z-50 rounded-t-2xl
@@ -116,8 +130,21 @@ export default function Navbar() {
             </Link>
           )
         })}
+        {/* Botón de salir en móvil (solo en sección auth) */}
+        {isLoggedIn && isAuthSection && (
+          <button
+            onClick={async () => {
+              await supabase.auth.signOut()
+              window.location.href = '/login-participant'
+            }}
+            className="flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-xl
+              transition-all duration-150 scale-90 text-error hover:bg-error/10"
+          >
+            <span className="material-symbols-outlined text-[22px]">logout</span>
+            <span className="font-mono text-[10px] tracking-wider">Salir</span>
+          </button>
+        )}
       </nav>
     </>
   )
 }
-

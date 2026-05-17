@@ -180,13 +180,16 @@ export default function PaymentPage() {
 
       const montoPerVehicle = payAll ? (monto / vehicles.length).toFixed(2) : monto;
 
-      // 2. Prepare Data
+      // 2. Prepare Data — Incluimos metodo_pago y moneda para que el admin sepa qué moneda es
+      const moneda = paymentMethod === 'zelle' ? 'EUR' : 'BS'
       const paymentRecords = payAll ? vehicles.map((v, index) => ({
         vehiculo_id: v.id,
         fecha_pago: fecha,
         monto_pagado: montoPerVehicle,
         referencia_pago: `${referencia}-V${index + 1}`,
         comprobante_url: publicUrl,
+        metodo_pago: paymentMethod,
+        moneda: moneda,
         estatus: 'pendiente'
       })) : [
         {
@@ -195,6 +198,8 @@ export default function PaymentPage() {
           monto_pagado: monto,
           referencia_pago: referencia,
           comprobante_url: publicUrl,
+          metodo_pago: paymentMethod,
+          moneda: moneda,
           estatus: 'pendiente'
         }
       ]
@@ -504,7 +509,7 @@ export default function PaymentPage() {
                                 {p.vehiculos?.marca} {p.vehiculos?.modelo} 
                                 <span className="ml-2 text-[10px] text-outline font-mono not-italic font-normal">[{p.vehiculos?.placa}]</span>
                               </h4>
-                              <p className="font-mono text-[10px] text-outline uppercase tracking-wider">Ref: {p.referencia_pago} • {p.monto_pagado} {p.monto_pagado > 500 ? 'Bs.' : '€'}</p>
+                              <p className="font-mono text-[10px] text-outline uppercase tracking-wider">Ref: {p.referencia_pago} • {p.monto_pagado} {p.moneda === 'BS' ? 'Bs.' : '€'}</p>
                             </div>
                           </div>
                           
