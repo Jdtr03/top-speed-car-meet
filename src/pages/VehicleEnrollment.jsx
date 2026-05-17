@@ -9,6 +9,7 @@ export default function VehicleEnrollment() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [userId, setUserId] = useState(null)
+  const [clientProfile, setClientProfile] = useState(null)
   const [error, setError] = useState(null)
   const [images, setImages] = useState({
     front: null,
@@ -26,6 +27,18 @@ export default function VehicleEnrollment() {
         navigate('/login-participant')
       } else {
         setUserId(user.id)
+        try {
+          const { data: profile } = await supabase
+            .from('clientes')
+            .select('nombre, apellido')
+            .eq('id', user.id)
+            .single()
+          if (profile) {
+            setClientProfile(profile)
+          }
+        } catch (profileErr) {
+          console.error('Error al obtener perfil del cliente:', profileErr)
+        }
       }
     }
     checkUser()
@@ -41,12 +54,25 @@ export default function VehicleEnrollment() {
 
 
 
-  const uploadImage = async (file, path) => {
+  const uploadImage = async (file, path, clientName, marca, modelo) => {
     try {
       // PROCESAMOS LA IMAGEN CON EL OPTIMIZADOR COMPARTIDO
       const optimizedFile = await optimizeImage(file, 'vehicle')
       
-      const fileName = `${Math.random()}_${Date.now()}.webp`
+      const cleanString = (str) => {
+        if (!str) return ''
+        return str
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "") // eliminar acentos
+          .replace(/[^a-zA-Z0-9]/g, "_")   // reemplazar caracteres especiales y espacios por _
+          .toLowerCase()
+      }
+
+      const cName = clientName ? cleanString(clientName) : 'cliente'
+      const cMarca = marca ? cleanString(marca) : 'marca'
+      const cModelo = modelo ? cleanString(modelo) : 'modelo'
+      
+      const fileName = `${cName}_${cMarca}_${cModelo}_${path}_${Date.now()}.webp`
       const filePath = `${path}/${fileName}`
 
       const { error: uploadError } = await supabase.storage
@@ -91,12 +117,27 @@ export default function VehicleEnrollment() {
         throw new Error('Este vehículo con placa ' + placa + ' ya está registrado.')
       }
 
+      // Obtener nombre del cliente (con fallback en caso de que no haya cargado a tiempo en el state)
+      let clientNameStr = 'cliente'
+      if (clientProfile) {
+        clientNameStr = `${clientProfile.nombre} ${clientProfile.apellido}`
+      } else {
+        const { data: profile } = await supabase
+          .from('clientes')
+          .select('nombre, apellido')
+          .eq('id', userId)
+          .single()
+        if (profile) {
+          clientNameStr = `${profile.nombre} ${profile.apellido}`
+        }
+      }
+
       // 2. Subida optimizada
       let frontUrl = null
       let rearUrl = null
 
-      if (images.front) frontUrl = await uploadImage(images.front, 'front')
-      if (images.rear) rearUrl = await uploadImage(images.rear, 'rear')
+      if (images.front) frontUrl = await uploadImage(images.front, 'front', clientNameStr, marca, modelo)
+      if (images.rear) rearUrl = await uploadImage(images.rear, 'rear', clientNameStr, marca, modelo)
 
       // 3. Inserción
       const { error: insertError } = await supabase

@@ -23,6 +23,7 @@ export default function PaymentPage() {
   const [exchangeRate, setExchangeRate] = useState(null)
   const [paymentMethod, setPaymentMethod] = useState('zelle')
   const [manualMonto, setManualMonto] = useState('')
+  const [clientProfile, setClientProfile] = useState(null)
 
   useEffect(() => {
     setManualMonto('') // Obligar al usuario a escribirlo
@@ -39,6 +40,20 @@ export default function PaymentPage() {
       // Fetch Tasa de Cambio
       const rateData = await getLocalExchangeRate('EUR')
       setExchangeRate(rateData)
+
+      // Fetch Client Profile
+      try {
+        const { data: profile } = await supabase
+          .from('clientes')
+          .select('nombre, apellido')
+          .eq('id', user.id)
+          .single()
+        if (profile) {
+          setClientProfile(profile)
+        }
+      } catch (profileErr) {
+        console.error('Error al cargar perfil de cliente:', profileErr)
+      }
 
       // 1. Fetch Approved Vehicles
       const { data: vData } = await supabase
@@ -126,7 +141,47 @@ export default function PaymentPage() {
     try {
       // 1. Optimizar y Subir Comprobante
       const optimizedFile = await optimizeImage(comprobanteFile, 'receipt')
-      const fileName = `pay_${Math.random()}_${Date.now()}.webp`
+      
+      const cleanString = (str) => {
+        if (!str) return ''
+        return str
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "") // eliminar acentos
+          .replace(/[^a-zA-Z0-9]/g, "_")   // reemplazar especiales con _
+          .replace(/_+/g, "_")             // colapsar repetidos
+          .replace(/^_+|_+$/g, "")         // quitar de inicio/fin
+          .toLowerCase()
+      }
+
+      let clientNameStr = 'cliente'
+      if (clientProfile) {
+        clientNameStr = `${clientProfile.nombre} ${clientProfile.apellido}`
+      } else {
+        const { data: { user } } = await supabase.auth.getUser()
+        if (user) {
+          const { data: profile } = await supabase
+            .from('clientes')
+            .select('nombre, apellido')
+            .eq('id', user.id)
+            .single()
+          if (profile) {
+            clientNameStr = `${profile.nombre} ${profile.apellido}`
+          }
+        }
+      }
+
+      const cName = cleanString(clientNameStr)
+
+      let vehicleStr = ''
+      if (payAll && vehicles.length > 0) {
+        vehicleStr = vehicles.map(v => `${cleanString(v.marca)}_${cleanString(v.modelo)}`).join('_y_')
+      } else if (selectedVehicle) {
+        vehicleStr = `${cleanString(selectedVehicle.marca)}_${cleanString(selectedVehicle.modelo)}`
+      } else {
+        vehicleStr = 'vehiculo'
+      }
+
+      const fileName = `${cName}_pago_de_${vehicleStr}_${Date.now()}.webp`
       const filePath = `payments/${fileName}`
 
       const { error: uploadError } = await supabase.storage
