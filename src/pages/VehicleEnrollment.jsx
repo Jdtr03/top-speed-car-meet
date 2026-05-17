@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import { supabase } from '../lib/supabase'
+import { optimizeImage } from '../lib/imageOptimizer'
 
 export default function VehicleEnrollment() {
   const navigate = useNavigate()
@@ -38,53 +39,12 @@ export default function VehicleEnrollment() {
     }
   }
 
-  // FUNCIÓN PARA COMPRIMIR Y CONVERTIR A WEBP
-  const processImage = async (file) => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.readAsDataURL(file)
-      reader.onload = (event) => {
-        const img = new Image()
-        img.src = event.target.result
-        img.onload = () => {
-          const canvas = document.createElement('canvas')
-          const MAX_WIDTH = 1200 // Tamaño máximo optimizado
-          let width = img.width
-          let height = img.height
 
-          if (width > MAX_WIDTH) {
-            height *= MAX_WIDTH / width
-            width = MAX_WIDTH
-          }
-
-          canvas.width = width
-          canvas.height = height
-          const ctx = canvas.getContext('2d')
-          ctx.drawImage(img, 0, 0, width, height)
-          
-          canvas.toBlob((blob) => {
-            if (!blob) {
-              reject(new Error('Error al procesar la imagen'))
-              return
-            }
-            // Creamos un nuevo archivo .webp
-            const optimizedFile = new File([blob], `${file.name.split('.')[0]}.webp`, {
-              type: 'image/webp',
-              lastModified: Date.now()
-            })
-            resolve(optimizedFile)
-          }, 'image/webp', 0.8) // Calidad 80% para WebP
-        }
-        img.onerror = reject
-      }
-      reader.onerror = reject
-    })
-  }
 
   const uploadImage = async (file, path) => {
     try {
-      // PROCESAMOS LA IMAGEN ANTES DE SUBIR
-      const optimizedFile = await processImage(file)
+      // PROCESAMOS LA IMAGEN CON EL OPTIMIZADOR COMPARTIDO
+      const optimizedFile = await optimizeImage(file, 'vehicle')
       
       const fileName = `${Math.random()}_${Date.now()}.webp`
       const filePath = `${path}/${fileName}`

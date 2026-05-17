@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import { supabase } from '../lib/supabase'
 import { getLocalExchangeRate, calculateEquivalent } from '../lib/exchangeRate'
+import { optimizeImage } from '../lib/imageOptimizer'
 
 export default function PaymentPage() {
   const navigate = useNavigate()
@@ -96,47 +97,7 @@ export default function PaymentPage() {
     }
   }
 
-  // FUNCIÓN PARA COMPRIMIR Y CONVERTIR A WEBP
-  const processImage = async (file) => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.readAsDataURL(file)
-      reader.onload = (event) => {
-        const img = new Image()
-        img.src = event.target.result
-        img.onload = () => {
-          const canvas = document.createElement('canvas')
-          const MAX_WIDTH = 1200
-          let width = img.width
-          let height = img.height
 
-          if (width > MAX_WIDTH) {
-            height *= MAX_WIDTH / width
-            width = MAX_WIDTH
-          }
-
-          canvas.width = width
-          canvas.height = height
-          const ctx = canvas.getContext('2d')
-          ctx.drawImage(img, 0, 0, width, height)
-          
-          canvas.toBlob((blob) => {
-            if (!blob) {
-              reject(new Error('Error al procesar la imagen'))
-              return
-            }
-            const optimizedFile = new File([blob], `${file.name.split('.')[0]}.webp`, {
-              type: 'image/webp',
-              lastModified: Date.now()
-            })
-            resolve(optimizedFile)
-          }, 'image/webp', 0.8)
-        }
-        img.onerror = reject
-      }
-      reader.onerror = reject
-    })
-  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -164,7 +125,7 @@ export default function PaymentPage() {
 
     try {
       // 1. Optimizar y Subir Comprobante
-      const optimizedFile = await processImage(comprobanteFile)
+      const optimizedFile = await optimizeImage(comprobanteFile, 'receipt')
       const fileName = `pay_${Math.random()}_${Date.now()}.webp`
       const filePath = `payments/${fileName}`
 
