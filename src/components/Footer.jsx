@@ -10,10 +10,20 @@ export default function Footer() {
 
       <div className="flex flex-wrap justify-center gap-8 mt-4">
         {[
+          { label: 'Políticas de Comportamiento', href: '/politicas', isRoute: true },
           { label: 'Privacy Policy',    href: '#' },
           { label: 'Terms of Service',  href: '#' },
           { label: 'Contact',           href: '#' },
-        ].map(l => (
+        ].map(l => l.isRoute ? (
+          <Link
+            key={l.label}
+            to={l.href}
+            className="font-grotesk text-body-md text-on-surface-variant
+              hover:text-white transition-colors opacity-80 hover:opacity-100"
+          >
+            {l.label}
+          </Link>
+        ) : (
           <a
             key={l.label}
             href={l.href}

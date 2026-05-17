@@ -1,30 +1,30 @@
 const events = [
   {
-    tag: 'PREMIUM EXOTICS',
+    tag: 'vehiculos exoticos',
     title: 'Hypercar Showcase',
     span: 'md:col-span-8',
-    src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB8GOJxK8QTSnl7MdC4SXSeRLJzwYx0q7ldKCdjXeiF5C5rGl3N31pPAnSN_l1FnCPSvm3EE6npoJ1OqN7GhfPb1PImATSTIqiuidkjn-mnARBBbOxUmONoXJ9ypip6ZoeCYKJg-p-aFHHeIJ8MYf4EsePjP4PclQ1JBwPBSp6EsiA1n5Y6Vk0_M4XQpH-iCDguZtxwY6E9B8kL7Px_yZFu8Xp2625XPaVkxiMrZjVhQKfXTqu50kIWYx7-NTvnHGoBXWNc3z4_WLk',
+    src: 'src/img/mercedes.webp',
     alt: 'Futuristic supercar in a dark industrial hangar with blue neon highlights',
   },
   {
     tag: 'TUNING',
     title: 'JDM Culture',
     span: 'md:col-span-4',
-    src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBpX2IdGLXD-qINj3Xd6wZPMK0-r61q9tFVOJxYMtyvvJkzBveuyn0hRf3Y8OWVlE5lg8o1MNoYrfyjZJbPGsZysDGt6UlGaUvXoPm07sR2KdEtwBrV_X1h-WXLGhl0cPtCIcDgZb4kR1pzPwOtNTe0QIAQuqNplkRk7k8o_4xijcKQJmg2lUE1jaJlNxEApkanbs5KqCL4G6FNAg4c17-kZW73o28SXtCMz5o3H_HEYY9qWrRWAj6zi9yGSGR4K9yhSh9GcJ_5MRs',
+    src: 'src/img/porsche.webp',
     alt: 'Modified car engine bay with polished chrome and neon blue lighting',
   },
   {
-    tag: 'RACING',
-    title: 'Drift Battle',
+    tag: 'show',
+    title: 'exposicion 360°',
     span: 'md:col-span-4',
-    src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCa2Kkg9UFYMlpKWYxdUMy3CI8-HRwuQOzmYMMasmXTiziliw-bnPQjeIiOLwPrMS-brGKJN7ZBfoSYC6gBVHJJ_PpBSniWYKSdLXgcSQS3eZr4qpiGuw7w_xQTokbPUoijHTJNRNu-hhslX5BB8jQErYox-pmEiND1jwphziaYMz0tOw7uVitJCcsE8kJz_Zb4Tus_NO0-SZ2IcffVwFooiBn0icJ7ZQbCLzdpl88ZZ6mqI84EDZczC_AWCXAhHRUIIcqWsJxDo_Q',
+    src: 'src/img/mustang.webp',
     alt: 'Racing car speeding at night with electric blue light trails',
   },
   {
     tag: 'AUDIO',
     title: 'Open Show Competition',
     span: 'md:col-span-8',
-    src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDhyOyBBzaUEGV0p4WnsWgJXwfKTi_-qta_9mN8i0_gjp_jVTLP0xU4SwYWzKfdYY2zaKptheaKiBl9zSkktGDLE1I0UGg-1JGHFNhVUoFjOrMtp4RGk1MnnBRqxvmB0__d03l5EIIK6QM1uQz-e3C8O4DtFk3G-bjtcO84ZWW8KWQqdLBgK1ruTUiXmGuh8QsFhVgtLu5l6yJJNi9XAi_ORXZXRZFOLxycYFEqoceKoJGM-KK6nuhS1u6dHVupUnsDZSS7EZn9QIw',
+    src: 'src/img/bmw.webp',
     alt: 'Classic American muscle cars under stadium lights at night',
   },
 ]

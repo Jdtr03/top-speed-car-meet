@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import { supabase } from '../lib/supabase'
+import BehaviorPolicyModal from '../components/BehaviorPolicyModal'
 
 export default function UserDashboard() {
   const navigate = useNavigate()
@@ -10,6 +11,7 @@ export default function UserDashboard() {
   const [vehicles, setVehicles] = useState([])
   const [payments, setPayments] = useState([])
   const [fetching, setFetching] = useState(true)
+  const [showBlockingModal, setShowBlockingModal] = useState(false)
 
   useEffect(() => {
     let user_id = null;
@@ -34,6 +36,13 @@ export default function UserDashboard() {
         console.error('Error fetching profile:', profileError)
       } else {
         setUserProfile(profile)
+        // Verificamos si ha aceptado los términos en BD o LocalStorage
+        const localAccepted = localStorage.getItem(`ts_terms_${user.id}`) === 'true'
+        const dbAccepted = profile.terminos_aceptados === true
+        
+        if (!dbAccepted && !localAccepted) {
+          setShowBlockingModal(true)
+        }
       }
 
       setLoading(false)
@@ -100,6 +109,32 @@ export default function UserDashboard() {
       console.error('Error fetching data:', err)
     } finally {
       setFetching(false)
+    }
+  }
+
+  const handleAcceptTerms = async () => {
+    if (!userProfile) return
+    const userId = userProfile.id
+    
+    try {
+      const { error: updateError } = await supabase
+        .from('clientes')
+        .update({ terminos_aceptados: true })
+        .eq('id', userId)
+
+      if (updateError) {
+        if (updateError.message.includes('terminos_aceptados') || updateError.code === '42703') {
+          console.warn('La columna terminos_aceptados no existe en Supabase. Registrando aceptación en local storage.')
+        } else {
+          console.error('Error actualizando aceptación de términos en Supabase:', updateError)
+        }
+      }
+    } catch (err) {
+      console.error('Excepción al actualizar términos:', err)
+    } finally {
+      localStorage.setItem(`ts_terms_${userId}`, 'true')
+      setShowBlockingModal(false)
+      setUserProfile(prev => prev ? { ...prev, terminos_aceptados: true } : null)
     }
   }
 
@@ -329,6 +364,13 @@ export default function UserDashboard() {
           </div>
         </section>
       </main>
+
+      {/* Blocking Behavior Policy Modal */}
+      <BehaviorPolicyModal 
+        isOpen={showBlockingModal} 
+        isBlocking={true}
+        onAccept={handleAcceptTerms} 
+      />
     </div>
   )
 }

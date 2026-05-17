@@ -128,7 +128,7 @@ export default function ParticipantLogin() {
                   type="submit"
                   disabled={loading}
                 >
-                  {loading ? 'ACCEDIENDO...' : 'ENTRAR AL DASHBOARD'}
+                  {loading ? 'ACCEDIENDO...' : 'Iniciar Sesion'}
                   <span className="material-symbols-outlined">{loading ? 'sync' : 'login'}</span>
                 </button>
               </div>

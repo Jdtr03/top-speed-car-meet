@@ -7,6 +7,7 @@ import UserDashboard from './pages/UserDashboard'
 import PaymentPage from './pages/PaymentPage'
 import AdminLogin from './pages/AdminLogin'
 import AdminDashboard from './pages/AdminDashboard'
+import BehaviorPolicyPage from './pages/BehaviorPolicyPage'
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/payment" element={<PaymentPage />} />
           <Route path="/login-admin" element={<AdminLogin />} />
           <Route path="/dashboard-admin" element={<AdminDashboard />} />
+          <Route path="/politicas" element={<BehaviorPolicyPage />} />
         </Routes>
       </div>
     </Router>

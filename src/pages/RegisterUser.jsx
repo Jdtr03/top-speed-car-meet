@@ -3,11 +3,14 @@ import { useNavigate, Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import { supabase } from '../lib/supabase'
+import BehaviorPolicyModal from '../components/BehaviorPolicyModal'
 
 export default function RegisterUser() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
   const handleRegister = async (e) => {
     e.preventDefault()
@@ -62,21 +65,41 @@ export default function RegisterUser() {
       if (authError) throw authError
 
       if (authData.user) {
-        const { error: profileError } = await supabase
-          .from('clientes')
-          .insert([
-            {
-              id: authData.user.id,
-              nombre,
-              apellido,
-              cedula,
-              correo: emailReal,
-              telefono,
-              is_admin: false
-            }
-          ])
+        const profileData = {
+          id: authData.user.id,
+          nombre,
+          apellido,
+          cedula,
+          correo: emailReal,
+          telefono,
+          is_admin: false,
+          terminos_aceptados: true
+        }
 
-        if (profileError) throw profileError
+        let { error: profileError } = await supabase
+          .from('clientes')
+          .insert([profileData])
+
+        if (profileError) {
+          // Si la columna terminos_aceptados no existe en el esquema aún (código Postgres 42703 o mensaje coincidente)
+          if (profileError.message.includes('terminos_aceptados') || profileError.code === '42703') {
+            console.warn('La columna terminos_aceptados no existe en Supabase. Registrando sin ella y guardando localmente.')
+            const { terminos_aceptados, ...cleanProfileData } = profileData
+            const { error: retryError } = await supabase
+              .from('clientes')
+              .insert([cleanProfileData])
+            
+            if (retryError) throw retryError
+            
+            // Guardamos localmente para asegurar consistencia
+            localStorage.setItem(`ts_terms_${authData.user.id}`, 'true')
+          } else {
+            throw profileError
+          }
+        } else {
+          // Éxito: Guardamos en localStorage también para redundancia rápida
+          localStorage.setItem(`ts_terms_${authData.user.id}`, 'true')
+        }
 
         alert('¡Registro exitoso! Ya puedes iniciar sesión con tus datos.')
         navigate('/login-participant')
@@ -154,11 +177,29 @@ export default function RegisterUser() {
                 </div>
               )}
 
-              <div className="pt-4">
+              {/* Behavior Policy Checkbox */}
+              <div className="flex items-start gap-3 bg-surface-container-low/50 p-4 border border-white/5 clip-corner-sm">
+                <div className="flex items-center h-5">
+                  <input
+                    id="registro-terminos"
+                    name="registro-terminos"
+                    type="checkbox"
+                    required
+                    checked={termsAccepted}
+                    onChange={(e) => setTermsAccepted(e.target.checked)}
+                    className="w-4 h-4 rounded border-outline-variant bg-transparent text-primary focus:ring-primary focus:ring-offset-background cursor-pointer"
+                  />
+                </div>
+                <label htmlFor="registro-terminos" className="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider cursor-pointer select-none leading-normal">
+                  Confirmo que he leído y acepto las <button type="button" onClick={() => setIsModalOpen(true)} className="text-primary font-bold hover:underline transition-all focus:outline-none">Políticas de Comportamiento</button> obligatorias del Evento.
+                </label>
+              </div>
+
+              <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={loading}
-                  className="w-full bg-primary text-background font-anybody font-black italic uppercase py-5 flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-95 shadow-glow-blue hover:shadow-glow-blue-lg clip-corner disabled:opacity-50"
+                  disabled={loading || !termsAccepted}
+                  className="w-full bg-primary text-background font-anybody font-black italic uppercase py-5 flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-95 shadow-glow-blue hover:shadow-glow-blue-lg clip-corner disabled:opacity-30 disabled:pointer-events-none disabled:shadow-none"
                 >
                   {loading ? 'PROCESANDO...' : 'Finalizar Registro'}
                   <span className="material-symbols-outlined">{loading ? 'sync' : 'done_all'}</span>
@@ -171,6 +212,16 @@ export default function RegisterUser() {
             </form>
           </div>
         </div>
+
+        {/* Behavior Policy Modal */}
+        <BehaviorPolicyModal 
+          isOpen={isModalOpen} 
+          onClose={() => setIsModalOpen(false)} 
+          onAccept={() => {
+            setTermsAccepted(true)
+            setIsModalOpen(false)
+          }} 
+        />
       </main>
       <Footer />
     </div>

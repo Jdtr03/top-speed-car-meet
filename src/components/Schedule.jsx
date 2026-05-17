@@ -2,21 +2,30 @@ const days = [
   {
     icon: 'event',
     label: 'Day 01',
-    date: 'Sabado Julio 11',
+    date: 'Viernes Julio 10',
     items: [
-      { time: '10:00 AM', event: 'Apertura de puertas' },
-      { time: '01:00 PM', event: 'Revelacion de carros en la cupula' },
-      { time: '05:00 PM', event: 'banda en vivo ' },
+      { time: '01:00 PM', event: 'revision y recepcion de vehiculos' }
+
     ],
   },
   {
     icon: 'event',
     label: 'Day 02',
+    date: 'Sabado Julio 11',
+    items: [
+      {
+        time: '10:00 AM',
+        event: 'inicio de acreditacion y entrega de brazalete\n(se entregara un brazalete al expositor valido para los dos dias)',
+        highlight: false
+      }
+    ],
+  },
+  {
+    icon: 'event',
+    label: 'Day 03',
     date: 'Domingo Julio 12',
     items: [
-      { time: '10:00 AM', event: 'Apertura de Puertas', highlight: false },
-      { time: '03:00 PM', event: 'Experiencia de sonido de motores', highlight: false },
-      { time: '07:00 PM', event: 'cierre de evento', highlight: true },
+      { time: '08:00 PM', event: 'Entrega de vehiculos y cierre del evento', highlight: false }
     ],
   },
 ]
@@ -32,7 +41,7 @@ export default function Schedule() {
         <div className="text-center mb-16">
           <h2 className="font-anybody font-black italic uppercase
             text-headline-lg-mobile md:text-headline-lg mb-4">
-            cronograma de <span className="text-primary text-neon">exposcion</span>
+            cronograma de <span className="text-primary text-neon">Acreditacion</span>
           </h2>
           <p className="text-on-surface-variant font-grotesk text-body-md uppercase tracking-widest">
             Dos días de octano puro

@@ -10,7 +10,7 @@ export default function AdminDashboard() {
   const [fetching, setFetching] = useState(true)
   const [exchangeRate, setExchangeRate] = useState(null)
   const [syncingRate, setSyncingRate] = useState(false)
-  
+
   // Data States
   const [vehicles, setVehicles] = useState([])
   const [payments, setPayments] = useState([])
@@ -35,10 +35,10 @@ export default function AdminDashboard() {
           .order('created_at', { ascending: false })
 
         const { count: totalUsers } = await supabase.from('clientes').select('*', { count: 'exact', head: true })
-        
+
         const vFiltered = vData || []
         setVehicles(vFiltered)
-        
+
         setFleetStats([
           { label: 'Solicitudes', value: vFiltered.length, icon: 'assignment', color: 'text-primary' },
           { label: 'Usuarios', value: totalUsers || 0, icon: 'group', color: 'text-primary' },
@@ -52,11 +52,11 @@ export default function AdminDashboard() {
       try {
         const { data: pData, error: pError } = await supabase
           .from('pagos')
-          .select('*, vehiculos(marca, modelo, placa, clientes(nombre, apellido))') 
+          .select('*, vehiculos(marca, modelo, placa, clientes(nombre, apellido, telefono))')
           .order('fecha_registro_sistema', { ascending: false }) // Corregido: nombre real de la columna
 
         if (pError) throw pError
-        
+
         const pFiltered = pData || []
         setPayments(pFiltered)
 
@@ -66,7 +66,7 @@ export default function AdminDashboard() {
           { label: 'Aprobados', value: pFiltered.filter(p => p.estatus === 'aprobado').length, icon: 'verified', color: 'text-primary' },
           { label: 'Rechazados', value: pFiltered.filter(p => p.estatus === 'rechazado').length, icon: 'block', color: 'text-error' },
         ])
-      } catch (e) { 
+      } catch (e) {
         console.error('Error en Pagos:', e)
         setPaymentStats([
           { label: 'Error: ' + (e.message || 'Desconocido'), value: '!', icon: 'error', color: 'text-error' }
@@ -112,7 +112,7 @@ export default function AdminDashboard() {
         })
         .subscribe()
     }
-    
+
     checkAdmin()
 
     return () => {
@@ -132,10 +132,10 @@ export default function AdminDashboard() {
       motivo = prompt('Indique el motivo del rechazo del pago:')
       if (!motivo) return
     }
-    
-    const { error } = await supabase.from('pagos').update({ 
+
+    const { error } = await supabase.from('pagos').update({
       estatus: newStatus,
-      motivo_rechazo: motivo 
+      motivo_rechazo: motivo
     }).eq('id', id)
 
     if (error) alert(error.message)
@@ -151,14 +151,14 @@ export default function AdminDashboard() {
     } else {
       // Fallback manual si la API pública falla o no existe
       const manualRate = prompt(`La API automática está caída o bloqueada.\n\nPor favor, introduce la tasa manual en Bs por Euro (ej. 42.50):`)
-      
+
       if (manualRate !== null) {
         const parsedRate = parseFloat(manualRate.replace(',', '.'))
         if (!isNaN(parsedRate) && parsedRate > 0) {
           const { error } = await supabase.from('tasas_cambio').insert([
             { moneda: 'EUR', valor: parsedRate, origen: 'MANUAL_FALLBACK' }
           ])
-          
+
           if (error) {
             alert('Error guardando tasa manual: ' + error.message)
           } else {
@@ -178,6 +178,60 @@ export default function AdminDashboard() {
     window.location.href = '/login-admin'
   }
 
+  const formatWhatsAppNumber = (phone) => {
+    if (!phone) return ''
+    let cleaned = phone.replace(/\D/g, '')
+    if (cleaned.startsWith('0')) {
+      cleaned = '58' + cleaned.substring(1)
+    }
+    if (cleaned.length === 10 && (cleaned.startsWith('412') || cleaned.startsWith('414') || cleaned.startsWith('424') || cleaned.startsWith('416') || cleaned.startsWith('426'))) {
+      cleaned = '58' + cleaned
+    }
+    return cleaned
+  }
+
+  const getVehicleWhatsAppLink = (car) => {
+    const phone = formatWhatsAppNumber(car.clientes?.telefono)
+    if (!phone) return '#'
+
+    const nombre = car.clientes?.nombre || ''
+    const apellido = car.clientes?.apellido || ''
+    const marca = car.marca || ''
+    const modelo = car.modelo || ''
+    const anio = car.anio || ''
+    const status = car.estatus === 'aprobado' ? 'APROBADO 🏁 para exhibición' : 'RECHAZADO ❌ para exhibición en esta ocasión'
+
+    let text = ''
+    if (car.estatus === 'aprobado') {
+      text = `Buenas tardes *${nombre} ${apellido}*. Nos comunicamos con usted de parte del equipo de *Top Speed Venezuela* para informarle que su vehículo *${marca} ${modelo} (${anio})* ha sido *${status}*. ¡Felicidades! Puede ingresar a la plataforma para proceder con el proceso de pago y asegurar su participación en el evento.`
+    } else {
+      text = `Buenas tardes *${nombre} ${apellido}*. Nos comunicamos con usted de parte del equipo de *Top Speed Venezuela* para informarle que, tras la revisión técnica, su vehículo *${marca} ${modelo} (${anio})* no ha podido ser aprobado en esta ocasión para la exhibición. Agradecemos enormemente su interés y registro en nuestro evento.`
+    }
+
+    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
+  }
+
+  const getPaymentWhatsAppLink = (p) => {
+    const phone = formatWhatsAppNumber(p.vehiculos?.clientes?.telefono)
+    if (!phone) return '#'
+
+    const nombre = p.vehiculos?.clientes?.nombre || ''
+    const apellido = p.vehiculos?.clientes?.apellido || ''
+    const marca = p.vehiculos?.marca || ''
+    const modelo = p.vehiculos?.modelo || ''
+    const referencia = p.referencia_pago || ''
+
+    let text = ''
+    if (p.estatus === 'aprobado') {
+      text = `Buenas tardes *${nombre} ${apellido}*. Nos comunicamos con usted de parte del equipo de *Top Speed Venezuela* para informarle que el pago de su inscripción (Referencia: *${referencia}*) para el vehículo *${marca} ${modelo}* ha sido *APROBADO ✅* con éxito. ¡Su participación está confirmada! Nos vemos en el evento.`
+    } else {
+      const motivoText = p.motivo_rechazo ? ` Motivo: ${p.motivo_rechazo}.` : ''
+      text = `Buenas tardes *${nombre} ${apellido}*. Nos comunicamos con usted de parte del equipo de *Top Speed Venezuela* para informarle que el pago de su inscripción (Referencia: *${referencia}*) para el vehículo *${marca} ${modelo}* ha sido *RECHAZADO ❌*.${motivoText} Por favor, verifique los datos o contáctenos para solventar el inconveniente.`
+    }
+
+    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
+  }
+
   // Filters Logic
   const filteredVehicles = vehicles.filter(v => {
     const matchesStatus = filterStatus === 'todos' || v.estatus === filterStatus
@@ -188,7 +242,7 @@ export default function AdminDashboard() {
   const filteredFinalized = vehicles.filter(v => {
     const hasApprovedPayment = v.pagos && v.pagos.some(p => p.estatus === 'aprobado');
     if (v.estatus !== 'aprobado' || !hasApprovedPayment) return false;
-    
+
     const matchesSearch = (v.marca + v.modelo + v.placa + (v.clientes?.nombre || '')).toLowerCase().includes(searchTerm.toLowerCase())
     return matchesSearch
   })
@@ -218,15 +272,15 @@ export default function AdminDashboard() {
         </div>
 
         <nav className="flex-1 space-y-4">
-          <button 
+          <button
             onClick={() => { setActiveView('fleet'); setFilterStatus('todos'); }}
             className={`w-full flex items-center gap-3 px-4 py-3 font-anybody uppercase italic text-xs font-bold transition-all border-l-4 ${activeView === 'fleet' ? 'bg-primary/10 border-primary text-primary' : 'border-transparent text-outline hover:bg-white/5'}`}
           >
             <span className="material-symbols-outlined text-xl">garage</span>
             Gestión de Flota
           </button>
-          
-          <button 
+
+          <button
             onClick={() => { setActiveView('payments'); setFilterStatus('todos'); }}
             className={`w-full flex items-center gap-3 px-4 py-3 font-anybody uppercase italic text-xs font-bold transition-all border-l-4 ${activeView === 'payments' ? 'bg-primary/10 border-primary text-primary' : 'border-transparent text-outline hover:bg-white/5'}`}
           >
@@ -234,7 +288,7 @@ export default function AdminDashboard() {
             Gestión de Pagos
           </button>
 
-          <button 
+          <button
             onClick={() => { setActiveView('finalized'); setFilterStatus('todos'); }}
             className={`w-full flex items-center gap-3 px-4 py-3 font-anybody uppercase italic text-xs font-bold transition-all border-l-4 ${activeView === 'finalized' ? 'bg-primary/10 border-primary text-primary' : 'border-transparent text-outline hover:bg-white/5'}`}
           >
@@ -242,7 +296,7 @@ export default function AdminDashboard() {
             Inscripciones Finalizadas
           </button>
         </nav>
-        
+
         {/* Widget Tasa de Cambio */}
         <div className="mt-8 mb-4 p-4 border border-primary/20 bg-primary/5 rounded">
           <p className="font-mono text-[10px] text-primary uppercase mb-2">Tasa Oficial EUR (BCV)</p>
@@ -252,7 +306,7 @@ export default function AdminDashboard() {
             </span>
             <span className="material-symbols-outlined text-outline text-sm">euro</span>
           </div>
-          <button 
+          <button
             onClick={handleSyncRate}
             disabled={syncingRate}
             className="w-full flex items-center justify-center gap-2 bg-surface-container-high border border-outline-variant py-2 text-xs font-anybody uppercase hover:text-primary hover:border-primary transition-all disabled:opacity-50"
@@ -260,7 +314,7 @@ export default function AdminDashboard() {
             <span className={`material-symbols-outlined text-[14px] ${syncingRate ? 'animate-spin' : ''}`}>sync</span>
             {syncingRate ? 'Sincronizando...' : 'Actualizar'}
           </button>
-          <button 
+          <button
             onClick={async () => {
               const manualRate = prompt('Introduce la tasa manual en Bs por Euro (ej. 42.50):');
               if (manualRate !== null) {
@@ -268,14 +322,14 @@ export default function AdminDashboard() {
                 if (!isNaN(parsedRate) && parsedRate > 0) {
                   const today = new Date().toISOString().split('T')[0];
                   const { error } = await supabase.from('tasas_cambio').upsert([
-                    { 
-                      moneda: 'EUR', 
-                      valor: parsedRate, 
+                    {
+                      moneda: 'EUR',
+                      valor: parsedRate,
                       origen: 'BCV', // Guardamos como BCV para que funcione en el fin de semana también
-                      fecha_vigencia: today 
+                      fecha_vigencia: today
                     }
                   ], { onConflict: 'moneda, fecha_vigencia' });
-                  
+
                   if (error) alert('Error guardando tasa manual: ' + error.message);
                   else { alert('Tasa manual guardada con éxito.'); fetchData(); }
                 } else alert('Monto inválido.');
@@ -309,15 +363,15 @@ export default function AdminDashboard() {
           </div>
 
           <div className="flex flex-col md:flex-row gap-4">
-            <input 
-              type="text" 
-              placeholder="Buscar..." 
+            <input
+              type="text"
+              placeholder="Buscar..."
               className="bg-surface-container-high border border-outline-variant px-4 py-2 font-anybody italic text-xs outline-none focus:border-primary"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
             {activeView !== 'finalized' && (
-              <select 
+              <select
                 className="bg-surface-container-high border border-outline-variant px-4 py-2 font-anybody italic text-xs outline-none"
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
@@ -365,14 +419,13 @@ export default function AdminDashboard() {
                   <div className="flex-1">
                     <div className="flex flex-col gap-2 mb-4">
                       <div className="flex justify-between items-center">
-                        <h3 className="font-anybody text-xl font-black italic uppercase leading-tight">{car.marca} {car.modelo}<br/><span className="text-primary text-xs font-mono not-italic font-normal">[{car.placa}]</span></h3>
+                        <h3 className="font-anybody text-xl font-black italic uppercase leading-tight">{car.marca} {car.modelo}<br /><span className="text-primary text-xs font-mono not-italic font-normal">[{car.placa}]</span></h3>
                       </div>
                       {/* Estatus Vehículo */}
-                      <div className={`flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase border ${
-                        car.estatus === 'aprobado' ? 'border-green-500/40 text-green-400 bg-green-900/20' : 
-                        car.estatus === 'rechazado' ? 'border-error/40 text-error bg-error/10' : 
-                        'border-orange-400/40 text-orange-400 bg-orange-900/20'
-                      }`}>
+                      <div className={`flex items-center gap-2 px-3 py-2 text-[9px] font-bold uppercase border ${car.estatus === 'aprobado' ? 'border-green-500/40 text-green-400 bg-green-900/20' :
+                          car.estatus === 'rechazado' ? 'border-error/40 text-error bg-error/10' :
+                            'border-orange-400/40 text-orange-400 bg-orange-900/20'
+                        }`}>
                         <span className="material-symbols-outlined text-[14px]">{car.estatus === 'aprobado' ? 'verified' : car.estatus === 'rechazado' ? 'cancel' : 'pending'}</span>
                         <span>Vehículo: {car.estatus === 'pendiente' ? 'EN REVISIÓN' : car.estatus.toUpperCase()}</span>
                       </div>
@@ -399,8 +452,20 @@ export default function AdminDashboard() {
                     </div>
                     <div className="flex gap-2">
                       {activeView === 'finalized' ? (
-                        <div className="w-full bg-green-900/30 border border-green-500/50 text-green-400 py-2 text-center font-anybody italic font-bold uppercase text-[10px]">
-                           INSCRIPCIÓN COMPLETADA
+                        <div className="flex flex-col gap-2 w-full">
+                          <div className="w-full bg-green-900/30 border border-green-500/50 text-green-400 py-2 text-center font-anybody italic font-bold uppercase text-[10px]">
+                            INSCRIPCIÓN COMPLETADA
+                          </div>
+                          <a
+                            href={getVehicleWhatsAppLink(car)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="w-full flex items-center justify-center gap-1.5 bg-green-500/10 text-green-400 border border-green-500/30 py-2 font-anybody italic font-bold uppercase text-[10px] hover:bg-green-500 hover:text-black transition-all"
+                            title="Notificar por WhatsApp"
+                          >
+                            <span className="material-symbols-outlined text-sm font-normal">chat</span>
+                            Enviar Mensaje WA
+                          </a>
                         </div>
                       ) : car.estatus === 'pendiente' ? (
                         <>
@@ -408,7 +473,19 @@ export default function AdminDashboard() {
                           <button onClick={() => handleUpdateVehicle(car.id, 'rechazado')} className="flex-1 bg-error/10 text-error border border-error/40 py-2 font-anybody italic font-bold uppercase text-[10px] hover:bg-error hover:text-white transition-all">Rechazar</button>
                         </>
                       ) : (
-                        <button onClick={() => handleUpdateVehicle(car.id, 'pendiente')} className="w-full border border-outline-variant text-outline py-2 font-mono text-[9px] uppercase hover:border-primary hover:text-primary transition-all">Re-evaluar</button>
+                        <div className="flex gap-2 w-full">
+                          <button onClick={() => handleUpdateVehicle(car.id, 'pendiente')} className="flex-1 border border-outline-variant text-outline py-2 font-mono text-[9px] uppercase hover:border-primary hover:text-primary transition-all">Re-evaluar</button>
+                          <a
+                            href={getVehicleWhatsAppLink(car)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex-1 flex items-center justify-center gap-1.5 bg-green-500/10 text-green-400 border border-green-500/30 py-2 font-anybody italic font-bold uppercase text-[10px] hover:bg-green-500 hover:text-black transition-all"
+                            title="Notificar por WhatsApp"
+                          >
+                            <span className="material-symbols-outlined text-sm font-normal">chat</span>
+                            Notificar WA
+                          </a>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -471,11 +548,22 @@ export default function AdminDashboard() {
                               <button onClick={() => handleUpdatePayment(p.id, 'rechazado')} className="w-8 h-8 flex items-center justify-center bg-error/10 text-error border border-error/40 hover:bg-error hover:text-white transition-all"><span className="material-symbols-outlined text-sm">close</span></button>
                             </>
                           ) : (
-                            <div className="text-right">
+                            <div className="flex items-center gap-3 justify-end text-right">
+                              <div>
                                 <span className={`px-2 py-1 text-[8px] font-bold uppercase border ${p.estatus === 'aprobado' ? 'border-primary text-primary' : 'border-error text-error'}`}>{p.estatus}</span>
                                 {p.estatus === 'rechazado' && p.motivo_rechazo && (
-                                    <p className="text-[8px] text-error mt-1 italic max-w-[150px] truncate" title={p.motivo_rechazo}>Motivo: {p.motivo_rechazo}</p>
+                                  <p className="text-[8px] text-error mt-1 italic max-w-[150px] truncate" title={p.motivo_rechazo}>Motivo: {p.motivo_rechazo}</p>
                                 )}
+                              </div>
+                              <a
+                                href={getPaymentWhatsAppLink(p)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="w-8 h-8 flex items-center justify-center bg-green-500/10 text-green-400 border border-green-500/30 hover:bg-green-500 hover:text-black transition-all"
+                                title="Notificar por WhatsApp"
+                              >
+                                <span className="material-symbols-outlined text-sm">chat</span>
+                              </a>
                             </div>
                           )}
                         </div>
